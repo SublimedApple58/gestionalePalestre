@@ -111,3 +111,19 @@ picco ≤~170/notte, sotto le 173 di prima. Recreate: ~6 chiamate ciascuno, atte
   gemelli di iscritti attivi** (`orphansTwinsKept`), solo gli orfani di ex iscritti.
 - Regola: prima di chiamare una route nuova, verificare che il deploy sia attivo (mai
   cicli di tentativi sulla route di resync: senza parametri fa una risync completa).
+
+## Update 2026-12-01 — la lettura dice SUCCESS ma il codice non va la sera
+- Segnalazione (Alessia): a **Cristian Calvarese** (163912, trimestrale attivo, member
+  `5acq06`) il codice «ogni tanto non funziona», verso le 21:30. Era tra i 207 del
+  24/11, riparato quel giorno con `mode=pin` (che ingoia l'errore del permanente:
+  `setUserPermanent(...).catch(() => {})`). Nel DB solo ingressi di giorno (25/11 e 28/11).
+- `tuya-diag?mode=schedule&code=163912` → `permanent: true`, `delivery_status: SUCCESS`.
+  **La lettura non è affidabile**: di default il codice non è abilitato sempre e serve
+  comunque la chiamata che lo rende permanente, anche se la lettura dice che lo è già.
+- Fatto: `tuya-pin-resync?mode=permanent&code=163912` (dry-run, poi `&apply=1` una volta)
+  → `result: true`, 2 chiamate. In totale 4 chiamate Tuya (2 lettura + 2 scrittura).
+- Regola: «non va la sera / a tratti» → riapplicare il permanente senza fidarsi della
+  lettura. Procedura esatta nel README, sezione «Codice che non va la sera / a tratti».
+- Da confermare sul campo: primo ingresso serale di 163912 nel registro.
+- Nessuna finestra oraria, orario di chiusura o cron serale nel nostro codice (cron
+  Tuya solo alle 04:00 e 04:30 UTC).

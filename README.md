@@ -147,6 +147,33 @@ device può restare `ONGOING`/`FAILED` (il cloud dice `permanent: true`, la
 serratura tiene la vecchia finestra limitata). Storia e dettagli:
 `plans/access-control/004-codice-ko-sera-delivery-failed.md`.
 
+### Codice che non va la sera / a tratti → riapplicare il permanente, la lettura mente
+
+Segnalazione tipica: «il codice ogni tanto non funziona», «non va verso le 21:30»,
+di giorno apre. Di default un codice **non** è abilitato sempre: serve la chiamata
+che rende il member permanente (`setUserPermanent`). **La lettura non lo riflette**:
+`tuya-diag?mode=schedule` può dare `permanent: true` + `delivery_status: SUCCESS`
+anche quando la serratura applica ancora la finestra limitata. Quindi un `SUCCESS`
+in lettura non chiude la segnalazione, e non serve spendere chiamate per leggerlo.
+
+Procedura (un iscritto, ~2 chiamate Tuya, token compreso):
+
+1. Dal DB (zero chiamate): codice e `tuyaUserId` dell'iscritto, abbonamento attivo,
+   codice non duplicato su altri utenti.
+2. Controllare che il deploy in produzione sia `READY` con alias `app.houseofmuscle.it`.
+3. Dry-run (non chiama Tuya): `tuya-pin-resync/run?mode=permanent&code=<codice>`.
+   Verificare nome, `tuyaUserId` e `membersTouched: 1`.
+4. Scrittura, **una sola volta, nessun retry**: stessa query con `&apply=1`.
+   Risposta attesa: `{"result": true, "tuyaCalls": 2}`.
+5. Conferma solo sul campo: un ingresso serale dell'iscritto nel registro
+   (`AccessEvent` `KEYPAD_UNLOCK` dopo le 19). Non rileggere lo schedule per conferma.
+
+Se dopo il permanente la sera continua a non aprire: `mode=pin`, e `mode=recreate`
+solo se la validità risulta `FAILED` (vedi tabella sotto). Più iscritti in serie:
+almeno 60 s tra una scrittura e l'altra, stop al primo errore.
+
+Caso di riferimento: Cristian Calvarese, 1/12/2026 (dettagli nel piano 004).
+
 ### Regola: operazioni manuali sulla serratura
 
 Ogni chiamata Tuya, **lettura compresa**, consuma la quota del piano gratuito
