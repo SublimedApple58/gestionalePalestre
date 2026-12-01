@@ -139,40 +139,67 @@ pnpm test:ci
 - `test:e2e:be` e `test:e2e:fe` usano `DATABASE_URL_TEST`/`DIRECT_URL_TEST`.
 - Se le variabili test DB non sono configurate, gli e2e vengono saltati.
 
-## Serratura Tuya — "codice OK di giorno, KO la sera"
+## Serratura Tuya
 
-Causa: il member Tuya non ha la validità **permanente consegnata alla serratura**.
-`setUserPermanent` risponde `true` appena il cloud accetta, ma la consegna al
-device può restare `ONGOING`/`FAILED` (il cloud dice `permanent: true`, la
-serratura tiene la vecchia finestra limitata). Storia e dettagli:
-`plans/access-control/004-codice-ko-sera-delivery-failed.md`.
+### Codice che va di giorno e non la sera / a tratti
 
-### Codice che non va la sera / a tratti → riapplicare il permanente, la lettura mente
+Segnalazioni tipiche: «di giorno apre, la sera no», «ogni tanto non funziona»,
+«non va verso le 21:30». È un problema **noto da luglio 2026 e ricorrente**.
 
-Segnalazione tipica: «il codice ogni tanto non funziona», «non va verso le 21:30»,
-di giorno apre. Di default un codice **non** è abilitato sempre: serve la chiamata
-che rende il member permanente (`setUserPermanent`). **La lettura non lo riflette**:
-`tuya-diag?mode=schedule` può dare `permanent: true` + `delivery_status: SUCCESS`
-anche quando la serratura applica ancora la finestra limitata. Quindi un `SUCCESS`
-in lettura non chiude la segnalazione, e non serve spendere chiamate per leggerlo.
+- **Causa.** I member creati via API nascono sulla serratura con una validità
+  **limitata** (finestra oraria di default). Il codice è abilitato sempre solo dopo
+  la chiamata che rende il member permanente (`setUserPermanent`), fatta **dopo**
+  aver scritto il PIN. Nel nostro codice non esistono fasce orarie, orari di
+  chiusura o cron serali: se un codice non va la sera, la causa è questa.
+- **La lettura non è affidabile.** `tuya-diag?mode=schedule` può dare
+  `permanent: true` e `delivery_status: SUCCESS` anche quando la serratura applica
+  ancora la finestra limitata (già il 22/6/2026 un member che apriva e uno che non
+  apriva risultavano identici in lettura). Quindi: **`SUCCESS` non prova che il
+  codice sia a posto** e non chiude la segnalazione. Vale solo il contrario:
+  `FAILED`, o `ONGOING` da ore, dice che il permanente non è arrivato di sicuro.
+- **Cura.** Riapplicare il permanente a quel solo iscritto, senza leggere prima.
+- **Conferma.** Solo dal campo: un ingresso serale dell'iscritto nel registro
+  (`AccessEvent` `KEYPAD_UNLOCK` dopo le 19, ora di Roma). Non rileggere lo schedule.
 
-Procedura (un iscritto, ~2 chiamate Tuya, token compreso):
+Procedura (un iscritto, 2 chiamate Tuya, token compreso):
 
-1. Dal DB (zero chiamate): codice e `tuyaUserId` dell'iscritto, abbonamento attivo,
-   codice non duplicato su altri utenti.
-2. Controllare che il deploy in produzione sia `READY` con alias `app.houseofmuscle.it`.
+1. Dal DB, zero chiamate: codice e `tuyaUserId` dell'iscritto, abbonamento attivo,
+   codice non usato da altri utenti.
+2. Deploy di produzione `READY` con alias `app.houseofmuscle.it`.
 3. Dry-run (non chiama Tuya): `tuya-pin-resync/run?mode=permanent&code=<codice>`.
-   Verificare nome, `tuyaUserId` e `membersTouched: 1`.
+   Controllare nome, `tuyaUserId`, `membersTouched: 1`.
 4. Scrittura, **una sola volta, nessun retry**: stessa query con `&apply=1`.
    Risposta attesa: `{"result": true, "tuyaCalls": 2}`.
-5. Conferma solo sul campo: un ingresso serale dell'iscritto nel registro
-   (`AccessEvent` `KEYPAD_UNLOCK` dopo le 19). Non rileggere lo schedule per conferma.
+5. Chiedere all'iscritto di riprovare la sera e guardare il registro.
 
-Se dopo il permanente la sera continua a non aprire: `mode=pin`, e `mode=recreate`
-solo se la validità risulta `FAILED` (vedi tabella sotto). Più iscritti in serie:
-almeno 60 s tra una scrittura e l'altra, stop al primo errore.
+Se la sera continua a non aprire, in quest'ordine:
 
-Caso di riferimento: Cristian Calvarese, 1/12/2026 (dettagli nel piano 004).
+1. `mode=pin` (~5 chiamate): riscrive PIN + permanente sul member attuale. Non
+   cancella nulla: se fallisce, l'iscritto resta com'era.
+2. `mode=recreate` (~6 chiamate): **solo** se `mode=schedule` dà `FAILED`. Cancella e
+   ricrea il member: se fallisce dopo la delete, l'iscritto resta senza codice.
+
+Più iscritti in serie: almeno 60 s tra una scrittura e l'altra, stop al primo errore.
+
+#### Storia breve
+
+| Data | Cosa | Riferimento |
+|------|------|-------------|
+| 22/6/2026 | Member che apre e member che non apre identici in lettura (`permanent: true`). | — |
+| 1/7 | Causa trovata: validità limitata di default; `setUserPermanent` alla creazione. | `d2402cd` |
+| 9/7 | Ricompare sui nuovi iscritti: il permanente era inviato una volta sola, errore ingoiato. Aggiunti retry e ri-invio a ogni attivazione. | `a01ebaf` |
+| 15/7 | Ricompare ancora: il permanente partiva **prima** del PIN. Ora parte dopo. | `4ac306e` |
+| 30/9 | Ezio Di Antonio (721935), codice KO di notte con tutto «attivo». Aggiunto il ri-invio **settimanale** del permanente a tutti gli idonei, come rete di sicurezza. | `4687b53` |
+| 23/11 | Caso «consegna `FAILED`» (5 iscritti, riparati con recreate). Il job notturno ora legge lo stato e ricrea i `FAILED`; **il ri-invio periodico è stato tolto**, fidandosi della lettura. | `383fea3`, piano 004 |
+| 1/12 | Cristian Calvarese (163912): non va verso le 21:30, lettura `SUCCESS`. Permanente riapplicato a mano. In attesa del primo ingresso serale. | piano 004 |
+| 1/12 | Decisione di Tiziano: niente ri-invio settimanale per ora, casi curati uno per uno alla segnalazione. | — |
+
+**Stato attuale:** dal 23/11 non c'è più una rete automatica per i member che in
+lettura risultano `SUCCESS`: il job notturno ripara solo `FAILED`/`ONGOING`. Ogni
+segnalazione di questo tipo va curata a mano con la procedura sopra.
+
+**Decisione (Tiziano, 1/12/2026):** per ora il ri-invio settimanale del permanente
+**non** viene rimesso. I casi si sistemano uno per uno, quando vengono segnalati.
 
 ### Regola: operazioni manuali sulla serratura
 
@@ -201,19 +228,21 @@ Header: `Authorization: Bearer $CRON_SECRET`. Costi indicativi, token compreso:
 
 | Route + query | Effetto | Chiamate |
 |---------------|---------|----------|
-| `tuya-diag?mode=schedulescan` | Stato consegna validità di tutti i member + member extra. **Primo passo** di ogni segnalazione. | 2 |
-| `tuya-diag?mode=schedule&code=<codice>` | `delivery_status` del member (deve essere `SUCCESS`). | 2 |
+| `tuya-diag?mode=schedulescan` | Stato consegna validità di tutti i member + member extra. Serve a trovare i `FAILED`; un `SUCCESS` non prova nulla. | 2 |
+| `tuya-diag?mode=schedule&code=<codice>` | `delivery_status` del member. `FAILED` → `recreate`. `SUCCESS` **non** garantisce che il codice apra la sera. | 2 |
 | `tuya-diag?mode=keys&code=<codice>` | Chiavi del member (password presente?). | 2 |
 | `tuya-diag?mode=member&id=<tuyaUserId>` | Chi è un member del device (es. `unmatchedUserIds` del log ingressi). | 2 |
-| `tuya-pin-resync?mode=permanent&code=<codice>[&apply=1]` | Ri-invia il permanente. Se resta `FAILED` → `recreate`. | ~2 |
+| `tuya-pin-resync?mode=permanent&code=<codice>[&apply=1]` | Riapplica il permanente: **prima cura** per «va di giorno, non la sera». | ~2 |
 | `tuya-pin-resync?mode=pin&code=<codice>[&apply=1]` | Riscrive PIN + permanente sul member attuale. | ~5 |
-| `tuya-pin-resync?mode=recreate&code=<codice>[&newcode=1][&apply=1]` | Cancella e ricrea il member; con `newcode=1` codice nuovo (il vecchio smette di aprire). | ~6 |
+| `tuya-pin-resync?mode=recreate&code=<codice>[&newcode=1][&apply=1]` | Solo per validità `FAILED`. Cancella e ricrea il member; con `newcode=1` codice nuovo (il vecchio smette di aprire). | ~6 |
 | `tuya-pin-resync?mode=full&confirm=<AAAA-MM-GG>&budget=N[&from=<id>][&apply=1]` | Risync completa, **solo recupero** (serratura che ha perso i codici). Richiede la data di oggi, budget esplicito e un dry-run identico negli ultimi 15 min; va a blocchi e restituisce `nextFrom`. | ~5 × iscritto |
 
-Verifica dopo una riparazione: dopo ~20 s `mode=schedule` deve dare `SUCCESS` e
-`mode=keys` una chiave `password`.
+Verifica dopo una riparazione: l'unica prova è un ingresso dell'iscritto nel registro
+(serale, se il problema era la sera). Dopo una `recreate`, `mode=schedule` non deve
+dare `FAILED` e `mode=keys` deve mostrare una chiave `password`; non bastano come prova.
 
-In automatico ci pensa il cron notturno `tuya-pin-health` (04:30 UTC). Con 1 scansione
+In automatico il cron notturno `tuya-pin-health` (04:30 UTC) copre solo i casi visibili
+in lettura, non i member che risultano `SUCCESS` ma la sera non aprono. Con 1 scansione
 ricrea i member con validità FAILED/ONGOING vecchia (max 10 a notte) e cancella i member
 orfani di **ex iscritti** con PIN ancora valido (max 40 a notte). I duplicati di iscritti
 attivi non si toccano (alcuni entrano proprio da lì). Nel log: `tuyaCalls`,

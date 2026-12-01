@@ -1,5 +1,12 @@
 # 004 — Codice OK di giorno, KO la sera: validità permanente "FAILED" sulla serratura
 
+> **Leggi prima il README** (sezione «Serratura Tuya → Codice che va di giorno e non
+> la sera / a tratti»): lì ci sono causa, cura e storia dal luglio 2026. Questo piano
+> racconta solo la variante del 23/11, in cui la lettura dava `FAILED` e serviva
+> ricreare il member. **Correzione del 1/12:** una lettura `SUCCESS` non prova che il
+> codice apra la sera; le frasi qui sotto che la usano come verifica valgono solo come
+> «non è FAILED». L'unica prova è un ingresso serale nel registro.
+
 ## Cosa è stato fatto (sintesi, 23 nov 2026)
 Segnalazione: **Giandomenico Cretone** (971328, annuale attivo) non entrava la
 sera. La staff **Alessia Di Domenico** gli aveva prestato il suo codice.
@@ -123,7 +130,11 @@ picco ≤~170/notte, sotto le 173 di prima. Recreate: ~6 chiamate ciascuno, atte
 - Fatto: `tuya-pin-resync?mode=permanent&code=163912` (dry-run, poi `&apply=1` una volta)
   → `result: true`, 2 chiamate. In totale 4 chiamate Tuya (2 lettura + 2 scrittura).
 - Regola: «non va la sera / a tratti» → riapplicare il permanente senza fidarsi della
-  lettura. Procedura esatta nel README, sezione «Codice che non va la sera / a tratti».
+  lettura. Procedura e storia nel README, sezione «Codice che va di giorno e non la
+  sera / a tratti» (non ripetute qui).
 - Da confermare sul campo: primo ingresso serale di 163912 nel registro.
-- Nessuna finestra oraria, orario di chiusura o cron serale nel nostro codice (cron
-  Tuya solo alle 04:00 e 04:30 UTC).
+- Conseguenza del fix del 23/11 (`383fea3`): il ri-invio settimanale del permanente
+  (`4687b53`) è stato tolto e il job notturno ripara solo `FAILED`/`ONGOING`. Per i
+  member che in lettura risultano `SUCCESS` oggi non c'è una rete automatica.
+- **Decisione di Tiziano (1/12):** il ri-invio settimanale per ora NON si rimette; i
+  casi si sistemano uno per uno quando vengono segnalati.
