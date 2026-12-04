@@ -186,3 +186,23 @@ cambiato nel codice e perché.
    **prima** del push: il codice nuovo legge le colonne nuove.
 2. Push su `master`, verificare deploy `READY` + alias.
 3. Verifica senza chiamate Tuya: `tuya-permanent?dry=1` → tutto a 0.
+
+### Esito (4/12/2026)
+- **Una tantum** (prima del deploy): permanente riapplicato ai 193 member rifatti il
+  24/11 e ancora attivi (`User.updatedAt` 24/11 06:30–11:30 UTC, idonei, PIN attivo;
+  esclusi `5acq06` e `5drp0e`, già fatti a mano). Ciclo locale su
+  `tuya-pin-resync?mode=permanent&code=…&apply=1`, 62 s tra una scrittura e l'altra,
+  nessun retry, stop al primo errore. **193 riusciti su 193, 199 chiamate Tuya**,
+  11:25–14:49. Un solo stop alle 12:56 (rete del Mac: `curl (7)`, richiesta mai
+  partita), ripreso dallo stesso member con l'ok di Tiziano. Nessun errore Tuya,
+  nessun `2328`.
+- Questi 193 restano con stato `null`: l'invio è passato dalla route manuale prima
+  del deploy, quindi il DB non lo registra.
+- **Deploy:** migrazione applicata (era l'unica pendente), `e549711` su `master`,
+  deploy `READY` con alias, cron `tuya-permanent` registrato, `tuya-permanent?dry=1`
+  → tutto a 0, zero chiamate Tuya.
+- Nota pratica per `db:deploy`: lo schema vuole `DIRECT_URL`, che in
+  `packages/db/.env` non c'è; va passato a runtime col valore di
+  `DATABASE_URL_UNPOOLED`.
+- **Da verificare:** prima notte del cron (dal DB: `tuyaPermanentStatus`, e dal log
+  della route) e primi ingressi serali di Cristian (163912) e Gabriel (662130).

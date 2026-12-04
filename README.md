@@ -194,7 +194,8 @@ Più iscritti in serie: almeno 60 s tra una scrittura e l'altra, stop al primo e
 | 1/12 | Cristian Calvarese (163912): non va verso le 21:30, lettura `SUCCESS`. Permanente riapplicato a mano. In attesa del primo ingresso serale. | piano 004 |
 | 1/12 | Decisione di Tiziano: niente ri-invio settimanale per ora, casi curati uno per uno alla segnalazione. | — |
 | 4/12 | Gabriel Rossi (662130, member `5drp0e`, pacchetto ingressi): «problemi col codice». Permanente riapplicato a mano senza lettura preventiva (2 chiamate). In attesa del primo ingresso serale. | — |
-| 4/12 | Fix strutturale: stato del permanente nel DB, attesa di 20 s dopo il PIN, niente errori ignorati, secondo invio notturno, ritentativi solo sui pendenti, lock sulle attivazioni. | piano 004 |
+| 4/12 | Una tantum: permanente riapplicato ai 193 member rifatti il 24/11 e ancora attivi (esclusi Cristian e Gabriel, già fatti). Una scrittura al minuto dalla route singola, nessun retry: 193 riusciti su 193, 199 chiamate Tuya. Un solo stop a metà (rete del Mac, nessuna scrittura persa), ripreso a mano. | piano 004 |
+| 4/12 | Fix strutturale: stato del permanente nel DB, attesa di 20 s dopo il PIN, niente errori ignorati, secondo invio notturno, ritentativi solo sui pendenti, lock sulle attivazioni. In produzione dal 4/12 pomeriggio. | `e549711`, piano 004 |
 
 **Decisione (Tiziano, 1/12/2026):** il ri-invio settimanale del permanente a tutti
 **non** viene rimesso. Al suo posto, dal 4/12, c'è il fix strutturale qui sotto: si
