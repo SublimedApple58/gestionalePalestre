@@ -17,6 +17,8 @@ const tuya = vi.hoisted(() => ({
   deleteTuyaUser: vi.fn(),
   listDeviceUserSchedules: vi.fn(),
   recreateTuyaMember: vi.fn(),
+  markPinWritten: vi.fn(),
+  sendPermanent: vi.fn(),
 }));
 
 vi.mock("@/lib/tuya/access-control", () => ({
@@ -29,6 +31,8 @@ vi.mock("@/lib/tuya/access-control", () => ({
 
 vi.mock("@/lib/services/tuya-pin-service", () => ({
   recreateTuyaMember: tuya.recreateTuyaMember,
+  markPinWritten: tuya.markPinWritten,
+  sendPermanent: tuya.sendPermanent,
   isTuyaUserGoneError: (m: string) => m.includes("1109"),
 }));
 
@@ -90,6 +94,8 @@ describe("runTuyaPinHealthJob", () => {
     vi.clearAllMocks();
     tuya.enablePin.mockResolvedValue("1");
     tuya.setUserPermanent.mockResolvedValue({});
+    tuya.markPinWritten.mockResolvedValue(undefined);
+    tuya.sendPermanent.mockResolvedValue({ ok: true, status: "CONFIRMED" });
     tuya.deleteTuyaUser.mockResolvedValue(true);
     tuya.recreateTuyaMember.mockResolvedValue({});
     // Default: scan vuoto (nessun member) → fasi B e D inerti.
@@ -128,15 +134,13 @@ describe("runTuyaPinHealthJob", () => {
     // La chiave mancante è stata ripubblicata; la sana NO.
     expect(tuya.enablePin).toHaveBeenCalledTimes(1);
     expect(tuya.enablePin).toHaveBeenCalledWith("missing", "222222");
-    // setUserPermanent SOLO nella riparazione della mancante (niente reassert cieco).
-    expect(tuya.setUserPermanent).toHaveBeenCalledTimes(1);
-    // DB allineato SOLO per la riparata.
-    expect(prisma.updates).toHaveLength(1);
-    expect(prisma.updates[0]).toMatchObject({
-      where: { id: "b" },
-      data: { tuyaPinActive: true, tuyaPinUnlockNo: "1" },
-    });
-    // scan(1) + read(3) + enable(1) + permanent(1 riparazione) = 6
+    // Nessun permanente inviato qui: subito dopo il PIN non attecchisce. Il PIN
+    // riparato viene segnato (permanente PENDING) e lo invia il job tuya-permanent.
+    expect(tuya.setUserPermanent).not.toHaveBeenCalled();
+    expect(tuya.sendPermanent).not.toHaveBeenCalled();
+    expect(tuya.markPinWritten).toHaveBeenCalledTimes(1);
+    expect(tuya.markPinWritten).toHaveBeenCalledWith(prisma, "b", "1", NOW);
+    // scan(1) + read(3) + enablePin(2: ticket + entry) = 6
     expect(r.tuyaCalls).toBe(6);
   });
 
@@ -249,11 +253,13 @@ describe("runTuyaPinHealthJob", () => {
     expect(r.stuckRecreated).toBe(1); // tetto
     expect(r.deferred).toBeGreaterThanOrEqual(1);
     expect(tuya.recreateTuyaMember).toHaveBeenCalledTimes(1);
-    expect(tuya.recreateTuyaMember).toHaveBeenCalledWith(prisma, "failed");
+    // Il cron tiene già il lock; il permanente del member ricreato resta al job.
+    expect(tuya.recreateTuyaMember).toHaveBeenCalledWith(prisma, "failed", { lockHeld: true, permanent: "defer" });
     expect(r.stuckCodes).toEqual(["B Failed: 971328"]);
-    // Non permanente ma consegnato → solo 1 setUserPermanent leggero.
+    // Non permanente ma consegnato → 1 invio, con esito registrato nel DB.
     expect(r.permanentResent).toBe(1);
-    expect(tuya.setUserPermanent).toHaveBeenCalledWith("t-limited");
+    expect(tuya.sendPermanent).toHaveBeenCalledTimes(1);
+    expect(tuya.sendPermanent).toHaveBeenCalledWith(prisma, "limited", NOW);
   });
 
   it("orfani: cancella solo gli ex iscritti validi; lascia scaduti, i più recenti e TUTTI i gemelli di iscritti attivi", async () => {

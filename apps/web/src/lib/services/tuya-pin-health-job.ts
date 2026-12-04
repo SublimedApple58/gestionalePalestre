@@ -6,10 +6,14 @@ import {
   enablePin,
   getAssignedKeys,
   listDeviceUserSchedules,
-  setUserPermanent,
   type DeviceUserSchedule,
 } from "@/lib/tuya/access-control";
-import { isTuyaUserGoneError, recreateTuyaMember } from "@/lib/services/tuya-pin-service";
+import {
+  isTuyaUserGoneError,
+  markPinWritten,
+  recreateTuyaMember,
+  sendPermanent,
+} from "@/lib/services/tuya-pin-service";
 import { createHash } from "crypto";
 
 /**
@@ -240,7 +244,7 @@ export async function runTuyaPinHealthJob(
         }
         result.tuyaCalls += RECREATE_CALLS;
         try {
-          await recreateTuyaMember(prisma, u.id);
+          await recreateTuyaMember(prisma, u.id, { lockHeld: true, permanent: "defer" });
           result.stuckRecreated++;
           touched.add(u.id);
           if (result.stuckCodes.length < 50) result.stuckCodes.push(`${label(u)}: ${u.accessCode}`);
@@ -254,12 +258,10 @@ export async function runTuyaPinHealthJob(
           continue;
         }
         result.tuyaCalls++;
-        try {
-          await setUserPermanent(u.tuyaUserId!);
-          result.permanentResent++;
-        } catch (err) {
-          result.errors.push(`permanent ${label(u)} (${u.accessCode}): ${(err as Error).message}`);
-        }
+        // Esito registrato nel DB da sendPermanent (mai ignorato).
+        const sent = await sendPermanent(prisma, u.id, now);
+        if (sent.ok) result.permanentResent++;
+        else result.errors.push(`permanent ${label(u)} (${u.accessCode}): ${sent.error}`);
         await delay(delayMs);
       }
     }
@@ -314,16 +316,14 @@ export async function runTuyaPinHealthJob(
     } else if (!canSpend(2)) {
       result.deferred++;
     } else {
-      // Chiave DAVVERO mancante → ripubblica il PIN (enablePin + permanent).
+      // Chiave DAVVERO mancante → ripubblica il PIN. Il permanente resta PENDING
+      // e lo invia il job `tuya-permanent` (05:00 UTC): inviarlo qui, subito dopo
+      // il PIN e ignorando l'errore, era una delle cause del "va di giorno, non
+      // la sera".
       try {
-        result.tuyaCalls++;
+        result.tuyaCalls += 2; // ticket + entry
         const unlockNo = await enablePin(u.tuyaUserId!, u.accessCode);
-        result.tuyaCalls++;
-        await setUserPermanent(u.tuyaUserId!).catch(() => {});
-        await prisma.user.update({
-          where: { id: u.id },
-          data: { tuyaPinUnlockNo: unlockNo, tuyaPinActive: true },
-        });
+        await markPinWritten(prisma, u.id, unlockNo, now);
         result.repaired++;
         if (result.repairedCodes.length < 50) result.repairedCodes.push(`${label(u)}: ${u.accessCode}`);
       } catch (err) {

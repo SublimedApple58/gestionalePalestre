@@ -63,3 +63,36 @@ export async function withTuyaLock<T>(
     await releaseTuyaLock(prisma, lock).catch(() => {});
   }
 }
+
+/** Il lock Tuya è rimasto occupato per tutta l'attesa concessa. */
+export class TuyaLockedError extends Error {
+  constructor(public heldBy: string) {
+    super(`TUYA_LOCKED: serratura occupata da ${heldBy}`);
+  }
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Come `withTuyaLock`, ma se il lock è occupato ASPETTA (riprovando ogni
+ * `pollMs`) fino a `waitMs`, poi lancia `TuyaLockedError`. Serve alle attivazioni
+ * (pagamento, reception): più conferme dello stesso pagamento partono insieme e
+ * devono mettersi in fila invece di scrivere in parallelo sulla serratura.
+ * Solo letture/scritture sul DB: l'attesa non consuma chiamate Tuya.
+ */
+export async function withTuyaLockWait<T>(
+  prisma: PrismaClient,
+  owner: string,
+  fn: () => Promise<T>,
+  opts: { waitMs?: number; pollMs?: number } = {}
+): Promise<T> {
+  const waitMs = opts.waitMs ?? 45_000;
+  const pollMs = opts.pollMs ?? 3_000;
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    const locked = await withTuyaLock(prisma, owner, fn);
+    if ("result" in locked) return locked.result;
+    if (Date.now() + pollMs > deadline) throw new TuyaLockedError(locked.busy);
+    await sleep(pollMs);
+  }
+}

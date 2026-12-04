@@ -29,7 +29,7 @@ function delay(ms: number): Promise<void> {
  *  1. UNA sola `listTuyaUsers()` → chi è davvero presente sul device.
  *  2. Un giro sul DB: per ogni utente confronta idoneità (shouldHaveDoorPin) e
  *     presenza reale sul device, e AGISCE SOLO SUI DELTA:
- *       - idoneo senza PIN attivo            → attiva (ensure+enable+permanent)
+ *       - idoneo senza PIN attivo            → attiva (ensure+enable; permanente PENDING)
  *       - idoneo ma SPARITO dal device (orfano, tuyaUserId in DB non più valido)
  *                                             → azzera e ricrea da zero
  *       - NON idoneo ma ancora sul device     → CANCELLA l'utente dal device
@@ -114,7 +114,10 @@ export async function runTuyaPinSyncJob(prisma: PrismaClient): Promise<SyncResul
           data: { tuyaUserId: null, tuyaPinActive: false, tuyaPinUnlockNo: null },
         });
       }
-      await syncPinToKeypad(prisma, user.id);
+      // Il cron tiene già il lock Tuya. Il permanente dei PIN attivati qui resta
+      // PENDING: lo invia il job `tuya-permanent` (05:00 UTC), quando il PIN è
+      // sicuramente arrivato alla serratura.
+      await syncPinToKeypad(prisma, user.id, { lockHeld: true, permanent: "defer" });
       if (needsRemove) result.removed++;
       else if (orphan) result.orphansFixed++;
       else result.added++;

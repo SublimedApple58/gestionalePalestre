@@ -194,13 +194,72 @@ Più iscritti in serie: almeno 60 s tra una scrittura e l'altra, stop al primo e
 | 1/12 | Cristian Calvarese (163912): non va verso le 21:30, lettura `SUCCESS`. Permanente riapplicato a mano. In attesa del primo ingresso serale. | piano 004 |
 | 1/12 | Decisione di Tiziano: niente ri-invio settimanale per ora, casi curati uno per uno alla segnalazione. | — |
 | 4/12 | Gabriel Rossi (662130, member `5drp0e`, pacchetto ingressi): «problemi col codice». Permanente riapplicato a mano senza lettura preventiva (2 chiamate). In attesa del primo ingresso serale. | — |
+| 4/12 | Fix strutturale: stato del permanente nel DB, attesa di 20 s dopo il PIN, niente errori ignorati, secondo invio notturno, ritentativi solo sui pendenti, lock sulle attivazioni. | piano 004 |
 
-**Stato attuale:** dal 23/11 non c'è più una rete automatica per i member che in
-lettura risultano `SUCCESS`: il job notturno ripara solo `FAILED`/`ONGOING`. Ogni
-segnalazione di questo tipo va curata a mano con la procedura sopra.
+**Decisione (Tiziano, 1/12/2026):** il ri-invio settimanale del permanente a tutti
+**non** viene rimesso. Al suo posto, dal 4/12, c'è il fix strutturale qui sotto: si
+riprova solo su chi il DB segna come non a posto.
 
-**Decisione (Tiziano, 1/12/2026):** per ora il ri-invio settimanale del permanente
-**non** viene rimesso. I casi si sistemano uno per uno, quando vengono segnalati.
+#### Come funziona ora (fix strutturale del 4/12/2026)
+
+Perché il permanente a volte non aveva effetto (analisi del codice, 4/12):
+
+1. partiva **subito dopo il PIN**, mentre la serratura lo stava ancora registrando
+   (lo applica in modo asincrono) → poteva arrivare prima che il codice esistesse;
+2. se falliva (es. `2328 operation in progress`) l'errore veniva **ignorato** in
+   quattro punti e il PIN risultava comunque attivo;
+3. nel DB non restava traccia, quindi nessuno ci riprovava;
+4. più conferme dello stesso pagamento scrivevano sulla serratura **in parallelo**.
+
+Cosa fa il codice adesso:
+
+- **Stato nel DB** (`User`): `tuyaPermanentStatus`, `tuyaPinWrittenAt`,
+  `tuyaPermanentSentAt`, `tuyaPermanentAttempts`, `tuyaPermanentLastError`.
+
+  | Stato | Significato |
+  |-------|-------------|
+  | `null` | Member precedente al 4/12: stato sconosciuto, nessuna azione automatica. |
+  | `PENDING` | PIN scritto, permanente non ancora riuscito. Lo riprende il job. |
+  | `SENT` | Permanente inviato ~20 s dopo il PIN. Manca il secondo invio di conferma. |
+  | `CONFIRMED` | Inviato quando il PIN era sulla serratura da almeno 10 minuti. |
+  | `FAILED` | 3 tentativi falliti di fila: **non viene più ritentato**, va guardato a mano. |
+
+- **Attivazione** (pagamento, reception, app): scrive il PIN → segna `PENDING` →
+  aspetta **20 s** → invia il permanente **una volta** → `SENT`, oppure resta
+  `PENDING` con l'errore salvato. Nessun errore ignorato, nessun retry immediato.
+- **Lock sulle attivazioni**: passano dallo stesso lock dei cron e delle route
+  manuali. Se la serratura è occupata aspettano fino a 45 s; due conferme dello
+  stesso pagamento vanno in fila e la seconda trova il PIN già attivo.
+- **Cron `tuya-permanent`** (ogni 6 minuti dalle 05:00 alle 05:54 UTC, dopo pin-sync
+  e health): prima i `PENDING`, poi il **secondo invio** ai `SENT` (PIN delle ultime
+  24 ore). Al massimo 3 scritture per esecuzione, 60 s tra una e l'altra → **tetto di
+  30 a notte**. Stop al primo errore Tuya. Elenca nel log i `FAILED`.
+- I cron notturni (pin-sync, health) scrivono il PIN e lasciano `PENDING`: il
+  permanente lo invia `tuya-permanent` un'ora dopo.
+
+Costo: ~1 chiamata in più per attivazione (il secondo invio), 150–200 al mese con i
+volumi attuali, più i ritentativi (tetto 30 a notte). In cambio non parte più il
+permanente prima del PIN sui member già esistenti (1 chiamata in meno a riattivazione).
+
+Controlli **senza chiamate Tuya**:
+
+```sql
+-- quanti member per stato
+select "tuyaPermanentStatus", count(*) from "User" where "tuyaUserId" is not null group by 1;
+-- chi va guardato a mano
+select "firstName", "lastName", "accessCode", "tuyaPermanentAttempts", "tuyaPermanentLastError"
+from "User" where "tuyaPermanentStatus" in ('FAILED', 'PENDING') order by "tuyaPinWrittenAt";
+```
+
+Un `FAILED` si sblocca con la procedura manuale sopra (`mode=permanent`): se riesce
+torna `CONFIRMED`. Se fallisce ancora, leggere `tuyaPermanentLastError` prima di
+riprovare: `2328` = serratura occupata (aspettare), `1109`/`2331` = member sparito
+(lo ricrea pin-sync la notte, oppure `mode=recreate`).
+
+**Cosa il fix non fa:** non può sapere se un codice apre davvero la sera (la lettura
+Tuya non lo dice, e molti iscritti non entrano mai la sera). `CONFIRMED` significa
+«inviato nel modo giusto e accettato», non «provato sul campo». Per i member `null`
+(precedenti al 4/12) vale sempre la procedura manuale alla segnalazione.
 
 ### Regola: operazioni manuali sulla serratura
 
@@ -233,8 +292,9 @@ Header: `Authorization: Bearer $CRON_SECRET`. Costi indicativi, token compreso:
 | `tuya-diag?mode=schedule&code=<codice>` | `delivery_status` del member. `FAILED` → `recreate`. `SUCCESS` **non** garantisce che il codice apra la sera. | 2 |
 | `tuya-diag?mode=keys&code=<codice>` | Chiavi del member (password presente?). | 2 |
 | `tuya-diag?mode=member&id=<tuyaUserId>` | Chi è un member del device (es. `unmatchedUserIds` del log ingressi). | 2 |
-| `tuya-pin-resync?mode=permanent&code=<codice>[&apply=1]` | Riapplica il permanente: **prima cura** per «va di giorno, non la sera». | ~2 |
-| `tuya-pin-resync?mode=pin&code=<codice>[&apply=1]` | Riscrive PIN + permanente sul member attuale. | ~5 |
+| `tuya-pin-resync?mode=permanent&code=<codice>[&apply=1]` | Riapplica il permanente: **prima cura** per «va di giorno, non la sera». L'esito viene salvato nel DB. | ~2 |
+| `tuya-pin-resync?mode=pin&code=<codice>[&apply=1]` | Riscrive il PIN sul member attuale, aspetta 20 s e invia il permanente; l'esito del permanente è nella risposta (`permanent`). | ~4 |
+| `tuya-permanent?dry=1` | Quanti permanenti sono in coda (`pending`, `toConfirm`, `failed`). Solo DB. | 0 |
 | `tuya-pin-resync?mode=recreate&code=<codice>[&newcode=1][&apply=1]` | Solo per validità `FAILED`. Cancella e ricrea il member; con `newcode=1` codice nuovo (il vecchio smette di aprire). | ~6 |
 | `tuya-pin-resync?mode=full&confirm=<AAAA-MM-GG>&budget=N[&from=<id>][&apply=1]` | Risync completa, **solo recupero** (serratura che ha perso i codici). Richiede la data di oggi, budget esplicito e un dry-run identico negli ultimi 15 min; va a blocchi e restituisce `nextFrom`. | ~5 × iscritto |
 
@@ -247,4 +307,6 @@ in lettura, non i member che risultano `SUCCESS` ma la sera non aprono. Con 1 sc
 ricrea i member con validità FAILED/ONGOING vecchia (max 10 a notte) e cancella i member
 orfani di **ex iscritti** con PIN ancora valido (max 40 a notte). I duplicati di iscritti
 attivi non si toccano (alcuni entrano proprio da lì). Nel log: `tuyaCalls`,
-`stuckRecreated`, `orphansDeleted`, `orphansRemaining`.
+`stuckRecreated`, `orphansDeleted`, `orphansRemaining`. I permanenti in sospeso li
+gestisce il cron `tuya-permanent` (vedi «Come funziona ora»); nel suo log: `pending`,
+`toConfirm`, `sent`, `confirmed`, `remaining`, `failed`.

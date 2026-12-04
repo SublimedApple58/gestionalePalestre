@@ -52,6 +52,17 @@ enum InstallmentStatus {
   REFUNDED
 }
 
+/// Permanente del member Tuya: PENDING = da inviare (PIN scritto, invio non
+/// ancora riuscito); SENT = inviato una volta, in attesa del 2° invio di
+/// conferma; CONFIRMED = inviato quando il PIN era già sulla serratura;
+/// FAILED = tentativi esauriti, serve un intervento manuale.
+enum TuyaPermanentStatus {
+  PENDING
+  SENT
+  CONFIRMED
+  FAILED
+}
+
 enum AccessEventType {
   ENTRY_SIMULATION
   DOOR_OPEN
@@ -148,6 +159,19 @@ model User {
   tuyaUserId            String?
   tuyaPinUnlockNo       String?
   tuyaPinActive         Boolean            @default(false)
+  /// Stato della validità PERMANENTE del member sulla serratura (vedi README,
+  /// "Codice che va di giorno e non la sera"). La lettura Tuya non è affidabile,
+  /// quindi teniamo noi traccia di cosa abbiamo inviato e con che esito.
+  /// null = member precedente a questo tracciamento (stato sconosciuto).
+  tuyaPermanentStatus    TuyaPermanentStatus?
+  /// Quando è stato scritto l'ultimo PIN sul member (base per attesa e 2° invio).
+  tuyaPinWrittenAt       DateTime?
+  /// Ultimo invio del permanente andato a buon fine.
+  tuyaPermanentSentAt    DateTime?
+  /// Tentativi falliti consecutivi (azzerati a ogni invio riuscito o nuovo PIN).
+  tuyaPermanentAttempts  Int                @default(0)
+  /// Ultimo errore Tuya sull'invio del permanente (codice + messaggio).
+  tuyaPermanentLastError String?
   revolutCustomerId     String?
   // Presa visione mandato SEPA SDD (addebito ricorrente): timestamp prima accettazione.
   sddMandateAcceptedAt  DateTime?
@@ -159,6 +183,7 @@ model User {
   @@index([role])
   @@index([assignedInstructorId])
   @@index([associationMember, associationExpiresAt])
+  @@index([tuyaPermanentStatus])
 }
 
 /// Accettazione di una policy/regolamento obbligatorio da parte dell'utente.

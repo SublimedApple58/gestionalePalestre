@@ -13,6 +13,7 @@ export {
   Prisma,
   PrismaClient,
   SubscriptionTier,
+  TuyaPermanentStatus,
   UserRole,
   WorkoutSetType,
   WorkoutTemplateVisibility

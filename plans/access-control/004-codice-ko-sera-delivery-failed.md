@@ -138,3 +138,51 @@ picco ≤~170/notte, sotto le 173 di prima. Recreate: ~6 chiamate ciascuno, atte
   member che in lettura risultano `SUCCESS` oggi non c'è una rete automatica.
 - **Decisione di Tiziano (1/12):** il ri-invio settimanale per ora NON si rimette; i
   casi si sistemano uno per uno quando vengono segnalati.
+
+## Update 2026-12-04 — fix strutturale del permanente (approvato da Tiziano)
+Descrizione completa e stati nel README («Come funziona ora»); qui solo cosa è
+cambiato nel codice e perché.
+
+### Cause trovate (dal codice; i log Vercel coprono solo ~1 giorno, nessuna prova storica)
+- `syncPinToKeypad`: `enablePin` e subito `assertUserPermanent`, senza attesa. La
+  serratura applica il PIN in modo asincrono → permanente prima del PIN (stesso
+  difetto del 15/7, solo spostato di pochi millisecondi).
+- Errori ignorati: `assertUserPermanent` (3 tentativi in 4,5 s, poi solo log) e tre
+  `.catch(() => {})` (`mode=pin`, `mode=full`, riparazione chiavi del job health).
+- `tuyaPinActive = true` qualunque fosse l'esito; nessuna traccia nel DB → nessun
+  ritentativo (pin-sync salta gli attivi, health si fida della lettura).
+- Attivazioni in parallelo senza lock (webhook + pagina di successo + app +
+  riconciliazione ogni 15 minuti).
+- `ensureTuyaUser` inviava un permanente anche sui member esistenti, prima del PIN.
+
+### Cosa è cambiato
+- Migrazione additiva `20261204120000_tuya_permanent_status` (enum + 5 colonne su
+  `User`, nessun dato esistente modificato).
+- `tuya-pin-service.ts`: `markPinWritten` (PIN scritto → `PENDING`), `sendPermanent`
+  (1 chiamata, esito sempre nel DB, mai lancia), attesa `PERMANENT_WAIT_MS` = 20 s,
+  `syncPinToKeypad` sotto lock (`withTuyaLockWait`, attesa max 45 s) con opzioni
+  `lockHeld` e `permanent: "inline" | "defer"`. Tolto il permanente prima del PIN sui
+  member esistenti; resta quello alla creazione dei member nuovi (errore loggato).
+- `tuya-permanent-job.ts` + route `/api/internal/tuya-permanent/run` + cron
+  `*/6 5 * * *`: PENDING e secondo invio ai SENT, 3 scritture per esecuzione a 60 s,
+  stop al primo errore, 3 fallimenti → `FAILED`.
+- `tuya-pin-health-job.ts`: la riparazione chiavi non invia più il permanente (lo
+  lascia `PENDING`); recreate con `permanent: "defer"`; il ri-invio ai «non
+  permanenti» passa da `sendPermanent`.
+- `tuya-pin-resync`: `mode=permanent` e `mode=pin` salvano e restituiscono l'esito;
+  `mode=full` aspetta 20 s prima del permanente (60 s tra iscritti invariati).
+- Test: `tests/unit/tuya-permanent.test.ts` (23 casi) + health adeguato.
+
+### Limiti noti
+- Le attivazioni girano in `after()`: se la funzione viene chiusa prima dei 20 s il
+  member resta `PENDING` e lo prende il cron (per questo il DB viene segnato prima
+  dell'attesa).
+- Attivazione con serratura occupata per più di 45 s: fallisce in modo esplicito
+  (log `TUYA_LOCKED`) e il PIN lo scrive pin-sync la notte.
+- I member precedenti al 4/12 hanno stato `null`: nessuna azione automatica.
+
+### Deploy
+1. `pnpm --filter @gestionale/db db:deploy` sul DB di produzione (solo aggiunte)
+   **prima** del push: il codice nuovo legge le colonne nuove.
+2. Push su `master`, verificare deploy `READY` + alias.
+3. Verifica senza chiamate Tuya: `tuya-permanent?dry=1` → tutto a 0.

@@ -22,6 +22,10 @@
       "schedule": "30 4 * * *"
     },
     {
+      "path": "/api/internal/tuya-permanent/run",
+      "schedule": "*/6 5 * * *"
+    },
+    {
       "path": "/api/internal/installments-charge/run",
       "schedule": "0 7 * * *"
     }

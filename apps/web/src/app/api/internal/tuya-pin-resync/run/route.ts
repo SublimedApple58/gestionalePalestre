@@ -3,10 +3,16 @@ import { NextResponse } from "next/server";
 
 import { generateAccessCode } from "@/lib/access-code";
 import { logAdminAction } from "@/lib/services/audit-log-service";
-import { ensureTuyaUser, recreateTuyaMember } from "@/lib/services/tuya-pin-service";
+import {
+  ensureTuyaUser,
+  markPinWritten,
+  PERMANENT_WAIT_MS,
+  recreateTuyaMember,
+  sendPermanent,
+} from "@/lib/services/tuya-pin-service";
 import { shouldHaveDoorPin } from "@/lib/subscription";
 import { TuyaBudgetError, tuyaCallsUsed, withTuyaBudget } from "@/lib/tuya/client";
-import { enablePin, setUserPermanent } from "@/lib/tuya/access-control";
+import { enablePin } from "@/lib/tuya/access-control";
 import { withTuyaLock } from "@/lib/tuya/lock";
 
 export const runtime = "nodejs";
@@ -127,19 +133,25 @@ async function single(
   }
 
   const run = async (): Promise<Record<string, unknown>> => {
-    if (mode === "permanent") return { result: await setUserPermanent(u.tuyaUserId!) };
+    if (mode === "permanent") {
+      // Esito registrato nel DB (stato, tentativi, ultimo errore): mai ignorato.
+      const permanent = await sendPermanent(db, u.id);
+      return permanent.ok ? { result: true, permanent } : { result: false, permanent, error: permanent.error };
+    }
     if (mode === "pin") {
       const tuyaUserId = await ensureTuyaUser(db, u.id);
       const unlockNo = await enablePin(tuyaUserId, u.accessCode);
-      await setUserPermanent(tuyaUserId).catch(() => {});
-      await db.user.update({
-        where: { id: u.id },
-        data: { tuyaPinUnlockNo: unlockNo, tuyaPinActive: true },
-      });
-      return { tuyaUserId };
+      await markPinWritten(db, u.id, unlockNo);
+      // La serratura registra il PIN in modo asincrono: il permanente va dopo.
+      await delay(PERMANENT_WAIT_MS);
+      const permanent = await sendPermanent(db, u.id);
+      // PIN scritto comunque: un permanente fallito resta PENDING per il job
+      // notturno e viene riportato qui, senza far fallire la riparazione.
+      return { tuyaUserId, permanent };
     }
     const newAccessCode = params.get("newcode") === "1" ? await generateUniqueAccessCode() : undefined;
-    const r = await recreateTuyaMember(db, u.id, { newAccessCode });
+    // Il lock è già nostro (withTuyaLock qui sotto).
+    const r = await recreateTuyaMember(db, u.id, { newAccessCode, lockHeld: true });
     if (newAccessCode) {
       await logAdminAction(db, {
         actorId: null,
@@ -236,8 +248,12 @@ async function full(params: URLSearchParams, apply: boolean): Promise<NextRespon
         try {
           const tuyaUserId = await ensureTuyaUser(db, u.id);
           const unlockNo = await enablePin(tuyaUserId, u.accessCode);
-          await setUserPermanent(tuyaUserId).catch(() => {});
-          await db.user.update({ where: { id: u.id }, data: { tuyaPinUnlockNo: unlockNo, tuyaPinActive: true } });
+          await markPinWritten(db, u.id, unlockNo);
+          await delay(PERMANENT_WAIT_MS);
+          const permanent = await sendPermanent(db, u.id);
+          if (!permanent.ok) {
+            summary.errors.push(`${u.firstName} ${u.lastName} (${u.accessCode}): permanente ${permanent.error}`);
+          }
           summary.resynced++;
         } catch (err) {
           summary.errors.push(`${u.firstName} ${u.lastName} (${u.accessCode}): ${(err as Error).message}`);
@@ -246,7 +262,7 @@ async function full(params: URLSearchParams, apply: boolean): Promise<NextRespon
             break;
           }
         }
-        await delay(FULL_DELAY_MS);
+        await delay(Math.max(0, FULL_DELAY_MS - PERMANENT_WAIT_MS));
       }
     })
   );
