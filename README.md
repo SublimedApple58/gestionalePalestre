@@ -193,6 +193,7 @@ Più iscritti in serie: almeno 60 s tra una scrittura e l'altra, stop al primo e
 | 23/11 | Caso «consegna `FAILED`» (5 iscritti, riparati con recreate). Il job notturno ora legge lo stato e ricrea i `FAILED`; **il ri-invio periodico è stato tolto**, fidandosi della lettura. | `383fea3`, piano 004 |
 | 1/12 | Cristian Calvarese (163912): non va verso le 21:30, lettura `SUCCESS`. Permanente riapplicato a mano. In attesa del primo ingresso serale. | piano 004 |
 | 1/12 | Decisione di Tiziano: niente ri-invio settimanale per ora, casi curati uno per uno alla segnalazione. | — |
+| 4/12 | Gabriel Rossi (662130, member `5drp0e`, pacchetto ingressi): «problemi col codice». Permanente riapplicato a mano senza lettura preventiva (2 chiamate). In attesa del primo ingresso serale. | — |
 
 **Stato attuale:** dal 23/11 non c'è più una rete automatica per i member che in
 lettura risultano `SUCCESS`: il job notturno ripara solo `FAILED`/`ONGOING`. Ogni
