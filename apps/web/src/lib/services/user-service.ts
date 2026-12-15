@@ -10,6 +10,7 @@ import { generateAccessCode } from "@/lib/access-code";
 import { computeSubscriptionEndDate, isEligibleForDoorAccess } from "@/lib/subscription";
 
 import { DomainError } from "./errors";
+import { isEmailTaken, normalizeEmail } from "./login-email";
 import { removeTuyaUserCompletely, safeSyncPinToKeypad } from "./tuya-pin-service";
 
 type RegisterSubscriberInput = {
@@ -91,11 +92,7 @@ export async function registerSubscriber(
   prisma: PrismaClient,
   input: RegisterSubscriberInput
 ): Promise<User> {
-  const existing = await prisma.user.findUnique({
-    where: { email: input.email }
-  });
-
-  if (existing) {
+  if (await isEmailTaken(prisma, input.email)) {
     throw new DomainError("EMAIL_EXISTS", "Email gia' registrata.");
   }
 
@@ -105,7 +102,7 @@ export async function registerSubscriber(
     data: {
       firstName: input.firstName,
       lastName: input.lastName,
-      email: input.email,
+      email: normalizeEmail(input.email),
       passwordHash,
       role: UserRole.SUBSCRIBER,
       accessCode: generateAccessCode(),
@@ -126,11 +123,7 @@ export async function createUserByAdmin(
 ): Promise<User> {
   assertAdminRole(actorRole);
 
-  const existing = await prisma.user.findUnique({
-    where: { email: input.email }
-  });
-
-  if (existing) {
+  if (await isEmailTaken(prisma, input.email)) {
     throw new DomainError("EMAIL_EXISTS", "Email gia' registrata.");
   }
 
@@ -140,7 +133,7 @@ export async function createUserByAdmin(
     data: {
       firstName: input.firstName,
       lastName: input.lastName,
-      email: input.email,
+      email: normalizeEmail(input.email),
       passwordHash,
       role: input.role,
       accessCode: generateAccessCode()

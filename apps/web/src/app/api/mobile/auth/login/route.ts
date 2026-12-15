@@ -3,6 +3,7 @@ import { compare } from "bcryptjs";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { signMobileAccessToken, signMobileRefreshToken, MOBILE_TOKEN_TTL } from "@/lib/auth/mobile-token";
+import { findUserIdByLoginEmail } from "@/lib/services/login-email";
 import { mobileLoginSchema } from "@/lib/validators/mobile";
 
 export const runtime = "nodejs";
@@ -30,17 +31,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "INVALID_BODY" }, { status: 400 });
   }
 
-  const user = await db.user.findUnique({
-    where: { email: parsed.data.email },
-    select: {
-      id: true,
-      email: true,
-      firstName: true,
-      lastName: true,
-      role: true,
-      passwordHash: true
-    }
-  });
+  const userId = await findUserIdByLoginEmail(db, parsed.data.email);
+  const user = userId
+    ? await db.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          passwordHash: true
+        }
+      })
+    : null;
 
   if (!user) {
     return NextResponse.json({ error: "INVALID_CREDENTIALS" }, { status: 401 });

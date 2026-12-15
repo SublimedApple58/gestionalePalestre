@@ -80,9 +80,23 @@ describe("anagrafica modificata dall'admin", () => {
       updateUserProfileByAdmin(prisma, UserRole.ADMIN, { ...unchanged, email: "Luca@Example.com" })
     ).rejects.toMatchObject({ code: "EMAIL_EXISTS" });
     expect(prisma.user.findFirst).toHaveBeenCalledWith({
-      where: { id: { not: "u1" }, email: { equals: "Luca@Example.com", mode: "insensitive" } },
+      where: { id: { not: "u1" }, email: { equals: "luca@example.com", mode: "insensitive" } },
       select: { id: true }
     });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("email nuova → salvata in minuscolo", async () => {
+    const { prisma, update } = mockPrisma();
+    const result = await updateUserProfileByAdmin(prisma, UserRole.ADMIN, { ...unchanged, email: " Luca@Example.COM " });
+    expect(result.after).toEqual({ email: "luca@example.com" });
+    expect(update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { email: "luca@example.com" } });
+  });
+
+  it("email cambiata solo nelle maiuscole → nessuna modifica (email storiche intatte)", async () => {
+    const { prisma, transaction } = mockPrisma({ ...current, email: "Mario@Example.com" });
+    const result = await updateUserProfileByAdmin(prisma, UserRole.ADMIN, unchanged);
+    expect(result.changed).toEqual([]);
     expect(transaction).not.toHaveBeenCalled();
   });
 

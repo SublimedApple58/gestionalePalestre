@@ -1,6 +1,7 @@
 import { DocumentType, Prisma, UserRole, type PrismaClient } from "@gestionale/db";
 
 import { DomainError } from "@/lib/services/errors";
+import { normalizeEmail } from "@/lib/services/login-email";
 import type { AdminUpdateProfileInput } from "@/lib/validators/forms";
 
 /**
@@ -91,10 +92,17 @@ export async function updateUserProfileByAdmin(
     dateOfBirth: dateOfBirthToYmd(user.dateOfBirth),
     taxCode: user.documents.find((d) => d.extractedTaxCode)?.extractedTaxCode ?? null
   };
+  // Email: se cambia solo nelle maiuscole resta com'e' (non tocchiamo le email
+  // storiche, alcune collidono ignorando le maiuscole); se cambia davvero si
+  // salva in minuscolo.
+  const nextEmail =
+    normalizeEmail(input.email) === normalizeEmail(user.email)
+      ? user.email
+      : normalizeEmail(input.email);
   const next: ProfileSnapshot = {
     firstName: input.firstName,
     lastName: input.lastName,
-    email: input.email,
+    email: nextEmail,
     phoneNumber: input.phoneNumber,
     address: input.address,
     dateOfBirth: input.dateOfBirth,

@@ -5,6 +5,7 @@ import NextAuth from "next-auth";
 import type { Adapter } from "next-auth/adapters";
 import Credentials from "next-auth/providers/credentials";
 
+import { findUserIdByLoginEmail } from "@/lib/services/login-email";
 import { loginSchema } from "@/lib/validators/forms";
 
 const adapter = PrismaAdapter(db);
@@ -32,9 +33,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null;
         }
 
-        const user = await db.user.findUnique({
-          where: { email: parsed.data.email }
-        });
+        const userId = await findUserIdByLoginEmail(db, parsed.data.email);
+        const user = userId ? await db.user.findUnique({ where: { id: userId } }) : null;
 
         if (!user) {
           return null;

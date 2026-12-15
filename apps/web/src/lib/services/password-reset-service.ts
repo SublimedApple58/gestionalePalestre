@@ -7,6 +7,7 @@ import { sendEmail } from "@/lib/email/send";
 import { PasswordResetCodeEmail } from "@/lib/email/templates/password-reset-code";
 
 import { DomainError } from "./errors";
+import { findUserIdByLoginEmail } from "./login-email";
 
 /** Validità del codice OTP. */
 const CODE_TTL_MS = 15 * 60 * 1000; // 15 minuti
@@ -36,10 +37,13 @@ export async function requestPasswordReset(
   const email = rawEmail.trim();
   if (!email) return;
 
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true, email: true, firstName: true },
-  });
+  const userId = await findUserIdByLoginEmail(prisma, email);
+  const user = userId
+    ? await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, firstName: true },
+      })
+    : null;
 
   // Email inesistente → usciamo in silenzio (stessa risposta lato chiamante).
   if (!user) return;
@@ -108,10 +112,8 @@ export async function resetPasswordWithCode(
     );
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true },
-  });
+  const userId = await findUserIdByLoginEmail(prisma, email);
+  const user = userId ? { id: userId } : null;
 
   // Risposta generica anche se l'utente non esiste (anti-enumerazione).
   if (!user) {
