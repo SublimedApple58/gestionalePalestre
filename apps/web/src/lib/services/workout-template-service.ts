@@ -676,6 +676,46 @@ export async function getTemplateDetail(
   };
 }
 
+/**
+ * Scheda pronta per la stampa cartacea (vista `/schede/[id]/stampa`): il
+ * dettaglio + l'iscritto a cui è intestata + la data di assegnazione.
+ * La scheda deve essere ASSEGNATA a `memberId`, altrimenti NOT_FOUND: così la
+ * reception (admin) può stampare solo schede realmente assegnate all'iscritto
+ * e l'iscritto solo le proprie.
+ */
+export type PrintableScheda = {
+  detail: WorkoutTemplateDetail;
+  member: { id: string; firstName: string; lastName: string };
+  assignedAt: string;
+};
+
+export async function getPrintableScheda(
+  prisma: PrismaClient,
+  templateId: string,
+  memberId: string
+): Promise<PrintableScheda> {
+  const assignment = await prisma.workoutAssignment.findUnique({
+    where: { templateId_userId: { templateId, userId: memberId } },
+    select: {
+      assignedAt: true,
+      user: { select: { id: true, firstName: true, lastName: true } }
+    }
+  });
+
+  if (!assignment) {
+    throw new DomainError("NOT_FOUND", "Scheda non assegnata a questo iscritto.");
+  }
+
+  // L'iscritto è assegnatario → getTemplateDetail lo autorizza.
+  const detail = await getTemplateDetail(prisma, templateId, memberId);
+
+  return {
+    detail,
+    member: assignment.user,
+    assignedAt: assignment.assignedAt.toISOString()
+  };
+}
+
 /* ─── Assegnazioni ───────────────────────────────────────────────────── */
 
 export async function assignTemplate(

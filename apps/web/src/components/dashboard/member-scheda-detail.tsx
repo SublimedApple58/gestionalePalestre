@@ -2,7 +2,8 @@
 
 import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
-import { CalendarDays, Dumbbell, User, X } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Dumbbell, Printer, User, X } from "lucide-react";
 
 import type { WorkoutTemplateDetail } from "@/lib/services/workout-template-service";
 import { formatRestSeconds, workoutSetTypeLabel } from "@/lib/workouts";
@@ -59,6 +60,16 @@ export function MemberSchedaDetail({ detail, photoByExerciseId }: MemberSchedaDe
             {`${detail.createdBy.firstName} ${detail.createdBy.lastName}`}
           </span>
         </div>
+        {/* Vista A4 con le foto degli esercizi, da stampare (nuova scheda del browser). */}
+        <Link
+          href={`/schede/${detail.id}/stampa`}
+          target="_blank"
+          rel="noopener"
+          className="scheda-print-btn"
+        >
+          <Printer size={17} aria-hidden="true" />
+          Stampa
+        </Link>
       </header>
 
       <div className="scheda-sessions">

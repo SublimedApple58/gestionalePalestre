@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { Drawer, Tabs, Tag, Button, Input, Typography, Space, Flex } from "antd";
+import { Printer } from "lucide-react";
 import {
   InstallmentStatus,
   PaymentProvider,
@@ -80,6 +81,16 @@ export type DrawerUserRow = {
   } | null;
   payments: Payment[];
   installmentPlans: (InstallmentPlan & { installments: Installment[] })[];
+  /** Schede di allenamento assegnate all'iscritto (per la stampa dalla reception). */
+  workoutAssignmentsReceived: {
+    assignedAt: Date;
+    template: {
+      id: string;
+      name: string;
+      daysPerWeek: number;
+      createdBy: { firstName: string; lastName: string };
+    };
+  }[];
 };
 
 type UserEditDrawerProps = {
@@ -644,6 +655,51 @@ export function UserEditDrawer({ user, opened, onClose, instructors, profilePhot
       children: <AdminDocumentsTab userId={user.id} documents={user.documents} />
     },
     {
+      key: "schede",
+      label: "Schede",
+      children: (
+        <div className="drawer-tab-content">
+          <section className="user-drawer-section">
+            <h4 className="user-drawer-section-title">Schede di allenamento</h4>
+            {user.workoutAssignmentsReceived.length === 0 ? (
+              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+                Nessuna scheda assegnata a questo utente.
+              </Text>
+            ) : (
+              <ul className="user-drawer-payments-list">
+                {user.workoutAssignmentsReceived.map(({ template, assignedAt }) => (
+                  <li key={template.id} className="user-drawer-payment-row">
+                    <div className="user-drawer-payment-main">
+                      <span className="user-drawer-payment-amount">{template.name}</span>
+                      <span className="user-drawer-payment-meta">
+                        {template.daysPerWeek === 1
+                          ? "1 giorno a settimana"
+                          : `${template.daysPerWeek} giorni a settimana`}
+                        {" · "}
+                        {template.createdBy.firstName} {template.createdBy.lastName}
+                        {" · assegnata il "}
+                        {new Date(assignedAt).toLocaleDateString("it-IT")}
+                      </span>
+                    </div>
+                    {/* Vista A4 con le foto degli esercizi, in una nuova scheda del browser. */}
+                    <a
+                      href={`/schede/${template.id}/stampa?utente=${user.id}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="user-drawer-print-btn"
+                    >
+                      <Printer size={15} aria-hidden="true" />
+                      Stampa
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )
+    },
+    {
       key: "accessi",
       label: "Accessi",
       children: <UserAccessLogList userId={user.id} />
@@ -718,6 +774,8 @@ export function UserEditDrawer({ user, opened, onClose, instructors, profilePhot
       <Tabs
         defaultActiveKey="dettagli"
         items={tabItems}
+        // 7 tab in 640px: con la spaziatura di default l'ultima finiva nel menu "…".
+        tabBarGutter={16}
         className="drawer-tabs"
         style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}
       />

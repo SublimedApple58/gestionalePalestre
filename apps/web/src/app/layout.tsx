@@ -1,14 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Open_Sans } from "next/font/google";
 
 import { AntdProvider } from "@/components/providers/antd-provider";
 import { ToastProvider } from "@/components/ui/toast-provider";
+import { openSans } from "./fonts";
 import "./globals.css";
-
-const openSans = Open_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"]
-});
 
 export const metadata: Metadata = {
   title: "House of Muscle · Gestionale",

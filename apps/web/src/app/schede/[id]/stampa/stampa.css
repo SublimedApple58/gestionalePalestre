@@ -1,0 +1,634 @@
+/* ─── STAMPA SCHEDA DI ALLENAMENTO (/schede/[id]/stampa) ─────────────────────
+   Foglio A4 per chi non usa l'app (iscritti anziani): testo grande, nero su
+   bianco, nessuno sfondo pieno (poco inchiostro), una foto leggibile per
+   esercizio. Le misure del foglio sono in mm/pt: a schermo e su carta coincidono.
+   La regola @page (formato, margini, piè di pagina) è nel componente
+   scheda-print-sheet.tsx perché contiene il nome dell'iscritto.
+   Questo file è importato SOLO dalla route di stampa. */
+
+.stampa-desk {
+  min-height: 100dvh;
+  padding: 0 16px 48px;
+  background: #dcdce1;
+  color: #000;
+}
+
+/* ── Barra a schermo (non si stampa) ───────────────────────────────────────── */
+
+.stampa-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 -16px 28px;
+  padding: 12px 20px;
+  background: #0d0d11;
+  border-bottom: 2px solid #df2531;
+  color: #f5f5f7;
+}
+
+.stampa-toolbar-format {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stampa-toolbar-label {
+  margin-right: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #adadb8;
+}
+
+/* Scelta impaginazione: due pulsanti affiancati, quello attivo è pieno. */
+.stampa-seg {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #d4d4da;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.stampa-seg:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #fff;
+}
+
+.stampa-seg[aria-pressed="true"] {
+  background: #f5f5f7;
+  border-color: #f5f5f7;
+  color: #0d0d11;
+}
+
+.stampa-seg:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.stampa-toolbar-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.stampa-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.stampa-btn:active {
+  transform: translateY(1px);
+}
+
+.stampa-btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.stampa-btn--primary {
+  min-width: 150px;
+  justify-content: center;
+  background: #df2531;
+  color: #fff;
+}
+
+.stampa-btn--primary:hover {
+  background: #c41f2a;
+}
+
+.stampa-btn--primary:disabled {
+  cursor: progress;
+  background: #8d2a31;
+}
+
+.stampa-btn--ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #f5f5f7;
+}
+
+.stampa-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── Foglio ──────────────────────────────────────────────────────────────────
+   Palette: nero per il testo, grigio #555 per le etichette, filetti sottili
+   #c4c4c4, rosso del marchio solo per piccoli accenti (niente fondi pieni). */
+
+.stampa-sheet {
+  --ink: #000;
+  --ink-soft: #555;
+  --rule: #c4c4c4;
+  --red: #d0202b;
+
+  width: 210mm;
+  max-width: 100%;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 13mm;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13pt;
+  line-height: 1.4;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 12px 40px rgba(0, 0, 0, 0.22);
+}
+
+/* Intestazione: logo, a chi appartiene la scheda, come si chiama. */
+.stampa-head {
+  display: flex;
+  align-items: center;
+  gap: 8mm;
+  padding: 1mm 0 7mm;
+}
+
+.stampa-logo {
+  flex: none;
+  width: 31mm;
+  height: auto;
+}
+
+.stampa-head-text {
+  min-width: 0;
+  padding: 2mm 0 2mm 8mm;
+  border-left: 0.75pt solid var(--ink);
+}
+
+.stampa-kicker {
+  font-size: 9.5pt;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+.stampa-member {
+  margin-top: 2.5mm;
+  font-size: 29pt;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.stampa-name {
+  margin-top: 2.5mm;
+  font-size: 15pt;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #222;
+  overflow-wrap: anywhere;
+}
+
+/* Date e istruttore: una fascia tra due filetti. */
+.stampa-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3mm 16mm;
+  margin: 0;
+  padding: 4.5mm 0;
+  border-top: 1.5pt solid var(--ink);
+  border-bottom: 0.5pt solid var(--rule);
+}
+
+.stampa-facts dt {
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.stampa-facts dd {
+  margin: 1mm 0 0;
+  font-size: 12.5pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stampa-desc {
+  max-width: 168mm;
+  margin-top: 5.5mm;
+  font-size: 12.5pt;
+  line-height: 1.5;
+  color: #1c1c1c;
+  white-space: pre-line;
+}
+
+/* ── Giorno ────────────────────────────────────────────────────────────────── */
+
+.stampa-day {
+  margin-top: 10mm;
+}
+
+.stampa-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6mm;
+  padding: 3.5mm 0 4mm;
+  border-top: 2pt solid var(--ink);
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.stampa-day-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1mm 4.5mm;
+  font-size: 22pt;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.stampa-day-kicker {
+  font-size: 10.5pt;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+.stampa-day-count {
+  flex: none;
+  font-size: 9.5pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.stampa-empty {
+  padding: 5mm 0;
+  border-top: 0.5pt solid var(--rule);
+  font-size: 13pt;
+}
+
+/* ── Esercizio ─────────────────────────────────────────────────────────────── */
+
+.stampa-exercises {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Foto a sinistra, testo a destra; un filetto sottile separa gli esercizi. */
+.stampa-ex {
+  display: grid;
+  grid-template-columns: 42mm minmax(0, 1fr);
+  gap: 8mm;
+  align-items: start;
+  padding: 5mm 0;
+  border-top: 0.5pt solid var(--rule);
+  /* Mai spezzato tra due pagine. */
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Senza foto niente riquadro vuoto: il testo usa tutta la larghezza. */
+.stampa-ex.stampa-ex--no-photo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Tutte le foto nella stessa cornice 3:4 (il formato del telefono in
+   verticale, cioè quasi tutte), ritagliate al centro, angoli uguali. */
+.stampa-ex-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 2.5mm;
+}
+
+.stampa-ex-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+  font-size: 19pt;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.stampa-ex-num {
+  font-size: 12.5pt;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: var(--red);
+}
+
+/* Serie / ripetizioni / recupero. Sovrascrive gli stili globali delle tabelle
+   del gestionale (min-width, colori scuri, hover). */
+.stampa-sets {
+  width: 100%;
+  min-width: 0;
+  margin-top: 4mm;
+  border-top: 0.75pt solid var(--ink);
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.stampa-sets th,
+.stampa-sets td {
+  padding: 1.2mm 7mm 1.8mm 0;
+  border-bottom: 0.5pt solid var(--rule);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.stampa-sets th {
+  padding-top: 3mm;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* Colonne sempre alla stessa distanza, così i numeri si incolonnano da un
+   esercizio all'altro. */
+.stampa-sets th:nth-child(1) {
+  width: 26mm;
+}
+
+.stampa-sets th:nth-child(2) {
+  width: 46mm;
+}
+
+.stampa-sets th:nth-child(3):not(:last-child) {
+  width: 46mm;
+}
+
+.stampa-sets tbody tr,
+.stampa-sets tbody tr:hover {
+  background: none;
+}
+
+.stampa-sets tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.stampa-sets-big {
+  font-size: 22pt;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.stampa-sets td.stampa-sets-rest {
+  font-size: 15pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stampa-sets td.stampa-sets-note {
+  width: 99%;
+  padding-right: 0;
+  font-size: 12pt;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stampa-sets td.stampa-sets-blank {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.stampa-ex-note {
+  margin-top: 3.5mm;
+  padding-left: 3.5mm;
+  border-left: 1.5pt solid var(--red);
+  font-size: 12.5pt;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* ── Impaginazione a 2 colonne (predefinita): stesse dimensioni di lettura, la
+   metà dei fogli. Gli esercizi si leggono per righe: 01 02 / 03 04 / … ────── */
+
+[data-layout="due"] .stampa-exercises {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8mm;
+}
+
+[data-layout="due"] .stampa-ex {
+  grid-template-columns: 38mm minmax(0, 1fr);
+  gap: 5mm;
+}
+
+[data-layout="due"] .stampa-ex--no-photo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-layout="due"] .stampa-ex-name {
+  font-size: 14.5pt;
+}
+
+/* La tabella diventa una pila: Serie e Ripetizioni affiancate, sotto il
+   recupero e la nota a tutta larghezza (stesso HTML, niente colonne strette). */
+[data-layout="due"] .stampa-sets,
+[data-layout="due"] .stampa-sets thead,
+[data-layout="due"] .stampa-sets tbody {
+  display: block;
+}
+
+[data-layout="due"] .stampa-sets {
+  margin-top: 3.5mm;
+}
+
+[data-layout="due"] .stampa-sets tr {
+  display: grid;
+  grid-template-columns: 15mm minmax(0, 1fr);
+  column-gap: 3mm;
+}
+
+[data-layout="due"] .stampa-sets tbody tr {
+  padding-bottom: 2mm;
+  border-bottom: 0.5pt solid var(--rule);
+}
+
+[data-layout="due"] .stampa-sets tbody tr:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+[data-layout="due"] .stampa-sets th,
+[data-layout="due"] .stampa-sets td {
+  padding: 0;
+  border-bottom: 0;
+}
+
+[data-layout="due"] .stampa-sets th {
+  width: auto;
+  padding-top: 2.8mm;
+}
+
+[data-layout="due"] .stampa-sets tbody tr + tr td.stampa-sets-big {
+  padding-top: 1.5mm;
+}
+
+[data-layout="due"] .stampa-sets th.stampa-sets-wide,
+[data-layout="due"] .stampa-sets td.stampa-sets-blank {
+  display: none;
+}
+
+[data-layout="due"] .stampa-sets-big {
+  font-size: 21pt;
+}
+
+[data-layout="due"] .stampa-sets td.stampa-sets-rest,
+[data-layout="due"] .stampa-sets td.stampa-sets-note {
+  grid-column: 1 / -1;
+  width: auto;
+  padding-top: 1.8mm;
+  white-space: normal;
+}
+
+[data-layout="due"] .stampa-sets td.stampa-sets-rest {
+  font-size: 13.5pt;
+}
+
+[data-layout="due"] .stampa-sets td.stampa-sets-rest::before,
+[data-layout="due"] .stampa-sets td.stampa-sets-note::before {
+  display: block;
+  margin-bottom: 0.6mm;
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+[data-layout="due"] .stampa-sets td.stampa-sets-rest::before {
+  content: "Recupero";
+}
+
+[data-layout="due"] .stampa-sets td.stampa-sets-note::before {
+  content: "Note";
+}
+
+[data-layout="due"] .stampa-ex-note {
+  font-size: 12pt;
+}
+
+/* ── Schermi stretti (anteprima dal telefono) ──────────────────────────────── */
+
+@media screen and (max-width: 720px) {
+  .stampa-desk {
+    padding: 0 0 32px;
+  }
+
+  .stampa-toolbar {
+    margin: 0 0 16px;
+  }
+
+  .stampa-toolbar-label {
+    display: none;
+  }
+
+  .stampa-toolbar-actions {
+    width: 100%;
+  }
+
+  .stampa-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .stampa-sheet {
+    min-height: 0;
+    padding: 6mm 5mm;
+    box-shadow: none;
+  }
+
+  /* A schermo stretto sempre una colonna; su carta vale la scelta fatta. */
+  [data-layout="due"] .stampa-exercises {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Carta ─────────────────────────────────────────────────────────────────── */
+
+@media print {
+  html,
+  body {
+    min-height: 0;
+    background: #fff !important;
+  }
+
+  .stampa-toolbar {
+    display: none;
+  }
+
+  .stampa-desk {
+    min-height: 0;
+    padding: 0;
+    background: none;
+  }
+
+  /* I margini li dà @page: il foglio occupa tutta l'area stampabile. */
+  .stampa-sheet {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  /* Ogni giorno comincia su un foglio nuovo: si porta in sala solo quello. */
+  .stampa-day + .stampa-day {
+    margin-top: 0;
+    break-before: page;
+    page-break-before: always;
+  }
+
+  /* Le foto e il rosso del marchio vanno stampati come sono. */
+  .stampa-sheet {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

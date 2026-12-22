@@ -56,6 +56,21 @@ export default async function UtentiPage({ searchParams }: UtentiPageProps) {
             }
           },
           orderBy: { createdAt: "desc" }
+        },
+        // Schede assegnate: la reception le stampa dal drawer (tab "Schede").
+        workoutAssignmentsReceived: {
+          orderBy: { assignedAt: "desc" },
+          select: {
+            assignedAt: true,
+            template: {
+              select: {
+                id: true,
+                name: true,
+                daysPerWeek: true,
+                createdBy: { select: { firstName: true, lastName: true } }
+              }
+            }
+          }
         }
       },
       orderBy: [{ role: "asc" }, { lastName: "asc" }]

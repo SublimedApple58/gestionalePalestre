@@ -59,6 +59,16 @@ type UserRow = {
   } | null;
   payments: Payment[];
   installmentPlans: (InstallmentPlan & { installments: Installment[] })[];
+  /** Schede di allenamento assegnate all'iscritto (per la stampa dalla reception). */
+  workoutAssignmentsReceived: {
+    assignedAt: Date;
+    template: {
+      id: string;
+      name: string;
+      daysPerWeek: number;
+      createdBy: { firstName: string; lastName: string };
+    };
+  }[];
 };
 
 type UserManagementProps = {

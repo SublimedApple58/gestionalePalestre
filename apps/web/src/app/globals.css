@@ -5086,6 +5086,29 @@ tbody tr:hover td:first-child {
   border-radius: 10px;
 }
 
+/* «Stampa» scheda nel tab Schede del drawer utente */
+.user-drawer-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  background: var(--brand-12);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: none;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.user-drawer-print-btn:hover,
+.user-drawer-print-btn:focus-visible {
+  background: var(--brand-45);
+  border-color: var(--brand);
+}
+
 .user-drawer-payment-main {
   display: flex;
   flex-direction: column;
@@ -5668,6 +5691,32 @@ tbody tr:hover td:first-child {
   color: var(--text-soft);
 }
 .scheda-detail-meta-item svg {
+  color: var(--brand);
+}
+
+/* Pulsante «Stampa» → vista A4 /schede/[id]/stampa */
+.scheda-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.scheda-print-btn:hover,
+.scheda-print-btn:focus-visible {
+  background: var(--brand-20);
+  border-color: var(--brand);
+}
+.scheda-print-btn svg {
   color: var(--brand);
 }
 
