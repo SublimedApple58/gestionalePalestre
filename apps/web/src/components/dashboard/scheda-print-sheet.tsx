@@ -1,5 +1,6 @@
 import { WorkoutSetType } from "@gestionale/db";
 
+import { SchedaPrintPhoto } from "@/components/dashboard/scheda-print-photo";
 import type { PrintableScheda } from "@/lib/services/workout-template-service";
 import {
   formatRestForPrint,
@@ -14,6 +15,18 @@ const dateFormatter = new Intl.DateTimeFormat("it-IT", {
   month: "long",
   year: "numeric"
 });
+
+/**
+ * Larghezza delle foto servite alla stampa (deve essere una delle `deviceSizes`
+ * di Next). Le foto originali sono larghe 2000 px: 828 px (lato lungo ~1100)
+ * bastano per i 4 cm sulla carta e il PDF pesa una frazione.
+ */
+const PRINT_PHOTO_WIDTH = 828;
+
+/** URL della foto rimpicciolita dall'ottimizzatore immagini di Next. */
+export function printPhotoSrc(photoUrl: string): string {
+  return `/_next/image?url=${encodeURIComponent(photoUrl)}&w=${PRINT_PHOTO_WIDTH}&q=75`;
+}
 
 /** Stringa sicura dentro `content: "…"` di un foglio di stile inline. */
 function cssString(value: string): string {
@@ -155,11 +168,10 @@ export function SchedaPrintSheet({
                       }
                     >
                       {exercise.photoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={exercise.photoUrl}
+                        <SchedaPrintPhoto
+                          src={printPhotoSrc(exercise.photoUrl)}
+                          fallbackSrc={exercise.photoUrl}
                           alt={`Foto dell'esercizio ${exercise.exerciseName}`}
-                          className="stampa-ex-photo"
                         />
                       ) : null}
 

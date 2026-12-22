@@ -557,7 +557,9 @@ export async function listTemplatesForUser(
 export async function getTemplateDetail(
   prisma: PrismaClient,
   templateId: string,
-  requesterId: string
+  requesterId: string,
+  /** Firma delle foto diversa dal default (TTL 24h, firmate "adesso"). */
+  photoSigning?: { signingDate: Date; expiresInSeconds: number }
 ): Promise<WorkoutTemplateDetail> {
   const t = await prisma.workoutTemplate.findUnique({
     where: { id: templateId },
@@ -634,7 +636,8 @@ export async function getTemplateDetail(
         key && storageReady
           ? await createDocumentDownloadUrl({
               storageKey: key,
-              expiresInSeconds: EXERCISE_PHOTO_URL_TTL_SECONDS
+              expiresInSeconds: photoSigning?.expiresInSeconds ?? EXERCISE_PHOTO_URL_TTL_SECONDS,
+              signingDate: photoSigning?.signingDate
             }).catch(() => null)
           : null;
       photoUrlByExerciseId.set(exId, url);
@@ -706,8 +709,18 @@ export async function getPrintableScheda(
     throw new DomainError("NOT_FOUND", "Scheda non assegnata a questo iscritto.");
   }
 
+  // Foto firmate a inizio giornata (UTC) e valide 48h: l'URL resta identico per
+  // tutto il giorno, così l'ottimizzatore immagini che le rimpicciolisce per la
+  // stampa le tiene in cache invece di rifarle a ogni apertura; da qualunque
+  // momento del giorno restano comunque valide almeno 24h.
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+
   // L'iscritto è assegnatario → getTemplateDetail lo autorizza.
-  const detail = await getTemplateDetail(prisma, templateId, memberId);
+  const detail = await getTemplateDetail(prisma, templateId, memberId, {
+    signingDate: dayStart,
+    expiresInSeconds: 48 * 60 * 60
+  });
 
   return {
     detail,

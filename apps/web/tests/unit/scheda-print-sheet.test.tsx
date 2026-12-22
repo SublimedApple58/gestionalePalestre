@@ -89,7 +89,11 @@ describe("SchedaPrintSheet", () => {
 
     const items = container.querySelectorAll(".stampa-ex");
     expect(items).toHaveLength(2);
-    expect(items[0]?.querySelector("img")).toHaveAttribute("src", "https://example.test/chest.jpg");
+    // Foto rimpicciolita per la stampa; l'originale resta come ripiego.
+    expect(items[0]?.querySelector("img")).toHaveAttribute(
+      "src",
+      "/_next/image?url=https%3A%2F%2Fexample.test%2Fchest.jpg&w=828&q=75"
+    );
     expect(items[1]?.querySelector("img")).toBeNull();
     expect(items[1]).toHaveClass("stampa-ex--no-photo");
   });

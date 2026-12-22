@@ -23,6 +23,12 @@ La reception stampa la scheda agli iscritti più anziani che non usano l'app. Su
 - Nessuno sfondo pieno: nero per il testo, filetti grigi, rosso del marchio solo per piccoli accenti.
 - Due impaginazioni: **2 colonne** (predefinita) e **1 colonna**. Su una scheda vera di 4 giorni e 41 esercizi: 8 pagine contro 12. Con 2 colonne un giorno sta su un foglio fronte/retro.
 
+### Foto rimpicciolite per la stampa
+- Le foto originali sono larghe 2000 px: sul foglio passano dall'ottimizzatore immagini di Next (`/_next/image`, larghezza 828 px, lato lungo circa 1100). Il PDF della scheda di prova scende da 31 MB a 4,7 MB, stessa resa sulla carta.
+- `next.config.ts`: l'ottimizzatore accetta solo le foto del bucket R2 sotto `exercises/` e **non converte in WebP** (`formats: []`). Deve restare così: nel PDF un JPEG entra com'è, un WebP viene ricodificato senza compressione (provato: 39 MB).
+- Per la stampa le foto sono firmate a inizio giornata UTC e valide 48 ore (`getPrintableScheda`): l'URL resta uguale tutto il giorno e l'ottimizzatore usa la cache invece di rifare le immagini a ogni apertura.
+- Se la foto rimpicciolita non si carica, `SchedaPrintPhoto` ripiega sull'originale.
+
 ### Chi può stampare
 - **Iscritto**: solo le schede assegnate a lui (`?utente` ignorato).
 - **Admin / reception**: la scheda dell'iscritto indicato in `?utente=<id>`, e solo se gli è assegnata.
@@ -42,6 +48,5 @@ La reception stampa la scheda agli iscritti più anziani che non usano l'app. Su
 - Permessi provati per admin, iscritto, altro iscritto, istruttore, non autenticato.
 
 ## Limiti noti
-- Le foto vengono stampate a piena risoluzione (2000 px): il PDF di una scheda grande pesa circa 30 MB.
 - Nessuna scheda reale usa oggi note, RIR o serie speciali: quella parte è coperta solo dai test e da una prova con dati finti.
 - Il piè di pagina con numero di pagina usa i margin box di `@page` (Chrome/Edge recenti); negli altri browser semplicemente non compare.

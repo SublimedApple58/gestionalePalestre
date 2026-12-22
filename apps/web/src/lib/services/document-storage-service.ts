@@ -139,6 +139,11 @@ export async function deleteDocumentObject(input: { storageKey: string }): Promi
 export async function createDocumentDownloadUrl(input: {
   storageKey: string;
   expiresInSeconds?: number;
+  /**
+   * Data di firma fissata dal chiamante: con la stessa data l'URL è identico a
+   * ogni chiamata (utile per le cache). La scadenza parte da questa data.
+   */
+  signingDate?: Date;
 }): Promise<string> {
   const config = assertStorageConfigured();
   const client = getClient(config);
@@ -149,7 +154,8 @@ export async function createDocumentDownloadUrl(input: {
   });
 
   return getSignedUrl(client, command, {
-    expiresIn: input.expiresInSeconds ?? DOC_PRESIGN_TTL_SECONDS
+    expiresIn: input.expiresInSeconds ?? DOC_PRESIGN_TTL_SECONDS,
+    signingDate: input.signingDate
   });
 }
 

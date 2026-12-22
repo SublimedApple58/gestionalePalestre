@@ -11,27 +11,21 @@ const LAYOUT_OPTIONS: { value: SheetLayout; label: string }[] = [
   { value: "una", label: "1 colonna" }
 ];
 
-/** Aspetta che le foto del foglio siano caricate, così non si stampano spazi vuoti. */
+/**
+ * Aspetta che le foto del foglio siano caricate, così non si stampano spazi
+ * vuoti. Controlla a intervalli (e non una volta sola) perché una foto che
+ * fallisce riparte dall'originale: vedi SchedaPrintPhoto.
+ */
 async function waitForSheetImages(timeoutMs: number): Promise<void> {
-  const images = Array.from(document.querySelectorAll<HTMLImageElement>(".stampa-sheet img"));
-  const pending = images
-    .filter((img) => !img.complete)
-    .map(
-      (img) =>
-        new Promise<void>((resolve) => {
-          img.addEventListener("load", () => resolve(), { once: true });
-          img.addEventListener("error", () => resolve(), { once: true });
-        })
+  const deadline = Date.now() + timeoutMs;
+  const allLoaded = () =>
+    Array.from(document.querySelectorAll<HTMLImageElement>(".stampa-sheet img")).every(
+      (img) => img.complete
     );
 
-  if (pending.length === 0) {
-    return;
+  while (!allLoaded() && Date.now() < deadline) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 150));
   }
-
-  await Promise.race([
-    Promise.all(pending),
-    new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs))
-  ]);
 }
 
 /**
