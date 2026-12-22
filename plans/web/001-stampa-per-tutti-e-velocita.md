@@ -59,8 +59,13 @@ Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in pro
   - **Fase 1.** Pagina di stampa aperta a tutti i ruoli (`authorizeSchedaPrint` + `loadPrintableScheda` in `workout-template-service.ts`); copia senza nome per lo staff; vista da telefono rifatta (barra in alto, «Stampa» fisso in basso); «Stampa» dell'iscritto pieno e a tutta larghezza sul telefono.
   - **Fase 2.** `/schede` per lo staff: elenco con ricerca e «Stampa» su ogni riga (`staff-schede-list.tsx`), dettaglio `/schede/[id]` aperto allo staff, voce «Schede» in sidebar e barra in basso per admin e istruttori.
   - **Fase 3.** PDF dal server: `GET /api/schede/[id]/pdf` (sessione web, Bearer dell'app o link firmato `?t=`), `lib/services/scheda-pdf-service.ts` (puppeteer-core + `@sparticuz/chromium`), `lib/print-token.ts`, `GET /api/mobile/workouts/templates/[id]/print-link` → `{ pdfUrl, pageUrl }`. Tasto «PDF» nella barra della pagina di stampa. Provato sull'anteprima Vercel: 4,7 MB, 8 pagine, 8 s a freddo e 3 s a caldo.
-- **In corso:** fase 4 (app, ramo `feat/stampa-scheda` in `gestionale-mobile`): codice scritto (`src/services/schedaPrint.ts`, `src/hooks/useSchedaPrint.ts`, tasto nel dettaglio scheda e sulle righe scheda di utente/allievo), da provare sul simulatore.
-- **Prossimo passo:** `npm ci` in `gestionale-mobile`, typecheck, prova su un simulatore iPhone con il server locale (`extra.apiBaseUrl` temporaneo, non da committare), catture in `/tmp/hiro-anteprime/stampa-mobile/`. Poi fase 6.
+  - **Fase 4.** App, ramo `feat/stampa-scheda` di `gestionale-mobile` (`768d1b5`, `e3c6a7e`, solo locale). Provata a mano sul simulatore (Expo Go, iPhone 17 Pro, server web locale): dal dettaglio scheda dell'iscritto e dalle righe scheda dell'allievo (istruttore) «Stampa» scarica il PDF (2,1 MB) e apre il foglio di condivisione di iPhone, che offre «Print», «Salva su File», «Markup», «Copy»; «Print» apre il pannello di stampa A4 (4 pagine). Il tasto torna «Stampa» appena compare il foglio. Le modifiche di prova (`app.json`, `authStore.tsx`) sono state tolte; simulatore, Metro e server locale spenti.
+- **In corso:** fase 6 (impalcatura: shell fissa, skeleton, ingresso dei dati).
+- **Manca:**
+  - Fase 4, non provato: Android (nessun emulatore; lì l'app apre la pagina di stampa del web nel browser interno) e la riga scheda nel dettaglio utente dell'admin (stesso codice della riga dell'istruttore).
+  - Fasi 6, 7, 8 (velocità).
+  - STOP finale: nessun merge su `master`, nessun rilascio, nessun OTA prima dell'ok di Tiziano sulle anteprime in `/tmp/hiro-anteprime/stampa-mobile/`.
+- **Prossimo passo:** fase 6 in `gestionale/apps/web`: gruppo di route `app/(shell)/` con un `layout.tsx` che monta `AuthenticatedShell` una volta sola, pagine spostate dentro (la pagina di stampa `schede/[id]/stampa` resta fuori), un `loading.tsx` per sezione.
 - **Decisioni tecniche:**
   - Istruttore: vede le schede create da lui, assegnate a lui o a un suo allievo. La copia personale solo per i suoi allievi o per le schede create da lui.
   - Lo stesso indirizzo `/schede` serve iscritto («Le mie schede») e staff («Schede»).
@@ -70,6 +75,15 @@ Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in pro
   - App senza moduli nativi nuovi: iPhone scarica il PDF e apre il foglio di condivisione (`Share.share`); Android apre la pagina di stampa nel browser interno.
   - Limite noto: nel PDF del server le emoji non compaiono (il Chromium di Vercel non ha un font emoji); nella stampa dal browser sì.
 - **File toccati (web):** `app/schede/page.tsx`, `app/schede/[id]/page.tsx`, `app/schede/[id]/stampa/{page.tsx,stampa.css}`, `components/dashboard/{staff-schede-list,scheda-print-frame,scheda-print-sheet}.tsx`, `components/layout/authenticated-shell.tsx`, `lib/navigation.ts`, `lib/services/workout-template-service.ts`, `app/globals.css`, test `scheda-print-access`, `scheda-print-sheet`, `navigation`.
+- **File toccati (web, fase 3):** `app/api/schede/[id]/pdf/route.ts`, `app/api/mobile/workouts/templates/[id]/print-link/route.ts`, `lib/print-token.ts`, `lib/services/scheda-pdf-service.ts`, `next.config.ts`, `package.json`, `pnpm-lock.yaml`.
+- **File toccati (app, `gestionale-mobile`):** `src/services/schedaPrint.ts`, `src/hooks/useSchedaPrint.ts`, `src/screens/workouts/WorkoutDetailScreen.tsx`, `app/(admin)/users/[id].tsx`, `app/(instructor)/students/[id].tsx`.
+- **Rami e commit:** `gestionale` → `feat/stampa-per-tutti` (da `master`@`bdaa02c`; `7461830`, `f0637e5`, `3959b85`, `f5aeefa`, `1c48182`; spinto su origin fino a `f5aeefa`, anteprima Vercel `gestionale-palestre-84pbtm714-reglo.vercel.app`). `gestionale-mobile` → `feat/stampa-scheda` (da `master`@`ec96d11`; `768d1b5`, solo locale).
+
+## Appunti per le fasi 6-8 (ricognizione, niente codice)
+- La shell (`AuthenticatedShell`) oggi è dentro ogni pagina (12 file la usano) e non c'è nessun `loading.tsx`: per avere sidebar fissa e skeleton subito serve un layout condiviso (gruppo di route) che carichi utente e voci di menu una volta sola. `dashboardBadge` lo passa solo `app/dashboard/page.tsx`: nel layout va calcolato a parte.
+- Le azioni server fanno `revalidatePath`/`redirect` verso `/utenti` (20 volte), `/dashboard`, `/profilo`: gli indirizzi non devono cambiare.
+- `components/dashboard/user-management.tsx`: tutti i filtri sono nel browser (ricerca a token su nome, email, ruolo; ordine alfabetico o per iscrizione; associazione; abbonamento attivi/scaduti/senza, con «programmato» che non è scaduto; certificato valido/in scadenza/scaduto/senza, solo iscritti; periodo su iscrizione, fine abbonamento o scadenza certificato). Vanno portati sul server uguali. Il drawer prende la riga dalla lista (`users.find`) e l'elenco istruttori è ricavato dalla stessa lista: con le pagine servono una query a parte per gli istruttori e il dettaglio caricato all'apertura del drawer. In fondo c'è già il segnaposto `utenti-pagination`.
+- In `globals.css` ci sono già 7 blocchi `prefers-reduced-motion` (non miei): non aggiungerne, e le animazioni nuove non vanno spente lì.
 
 ## Appunti tecnici
 - Un solo foglio: `SchedaPrintSheet` resta l'unica impaginazione. Niente HTML duplicato nell'app (con `expo-print` in HTML il foglio verrebbe impaginato dal motore del telefono, diverso da quello del web).
