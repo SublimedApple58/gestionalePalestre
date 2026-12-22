@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BarChart3, ClipboardList, CreditCard, Dumbbell, LayoutDashboard, LogOut, User, Users } from "lucide-react";
 import { Layout, Menu, Button, Drawer, Typography } from "antd";
 import { MenuOutlined } from "@ant-design/icons";
@@ -52,6 +52,43 @@ const BOTTOM_NAV_ICONS: Record<string, React.ReactNode> = {
   "/profilo": <User size={22} />
 };
 
+/**
+ * Al cambio di sezione la pagina nuova parte dall'alto. Con la cornice in un
+ * layout comune Next non lo fa sempre: se la pagina di prima era scorsa in
+ * basso, quella nuova restava alla stessa altezza. Con indietro/avanti del
+ * browser invece si lascia la posizione che il browser ripristina.
+ */
+function useScrollTopOnSectionChange(pathname: string) {
+  const previous = useRef(pathname);
+  const fromHistory = useRef(false);
+
+  useEffect(() => {
+    const onPopState = () => {
+      fromHistory.current = true;
+    };
+    // Un clic apre sempre una navigazione nuova, mai una «di cronologia».
+    const onClick = () => {
+      fromHistory.current = false;
+    };
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("click", onClick, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    if (fromHistory.current) {
+      fromHistory.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+  }, [pathname]);
+}
+
 export function AuthenticatedShell({
   children,
   currentPath: forcedPath,
@@ -60,6 +97,7 @@ export function AuthenticatedShell({
 }: AuthenticatedShellProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const pathname = usePathname();
+  useScrollTopOnSectionChange(pathname);
   const currentPath = forcedPath ?? navHrefForPathname(pathname);
   const navItems = getAppNavigationItems(currentPath, user.role);
 
