@@ -2,7 +2,7 @@ import { db, UserRole } from "@gestionale/db";
 import { redirect } from "next/navigation";
 
 import { AuthenticatedShell } from "@/components/layout/authenticated-shell";
-import { countMedicalCertificatesToReview } from "@/lib/services/document-service";
+import { getCertReviewCount } from "@/lib/services/shell-data";
 import { requireSessionUser } from "@/lib/session";
 
 /**
@@ -24,7 +24,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     }),
     // Badge sulla voce Dashboard: certificati (ri)caricati e non ancora
     // controllati. Solo admin.
-    sessionUser.role === UserRole.ADMIN ? countMedicalCertificatesToReview(db) : 0
+    sessionUser.role === UserRole.ADMIN ? getCertReviewCount() : 0
   ]);
 
   if (!user) {

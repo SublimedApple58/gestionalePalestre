@@ -11,19 +11,21 @@ export const dynamic = "force-dynamic";
 export default async function ProfilePage() {
   const sessionUser = await requireSessionUser();
 
-  const currentUser = await db.user.findUnique({
-    where: { id: sessionUser.id },
-    include: {
-      subscription: true,
-      documents: true
-    },
-  });
+  // Utente e foto insieme: la foto dipende solo dall'id della sessione.
+  const [currentUser, profilePhotoUrl] = await Promise.all([
+    db.user.findUnique({
+      where: { id: sessionUser.id },
+      include: {
+        subscription: true,
+        documents: true
+      }
+    }),
+    getProfilePhotoUrl(sessionUser.id)
+  ]);
 
   if (!currentUser) {
     redirect("/login");
   }
-
-  const profilePhotoUrl = await getProfilePhotoUrl(currentUser.id);
 
   return (
     <main className="profile-shell page-enter">

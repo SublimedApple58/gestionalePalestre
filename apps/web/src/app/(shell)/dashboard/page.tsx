@@ -9,11 +9,9 @@ import { SubscriberDocumentOnboarding } from "@/components/dashboard/subscriber-
 import { getProfilePhotoUrl, getProfilePhotoUrls } from "@/lib/profile-photo";
 import { roleLabel } from "@/lib/roles";
 import { createDocumentDownloadUrl, isDocumentStorageConfigured } from "@/lib/services/document-storage-service";
-import {
-  countMedicalCertificatesToReview,
-  listMedicalCertificatesToReview
-} from "@/lib/services/document-service";
+import { listMedicalCertificatesToReview } from "@/lib/services/document-service";
 import { listLowActivitySubscribers } from "@/lib/services/low-activity-service";
+import { getCertReviewCount } from "@/lib/services/shell-data";
 import { requireSessionUser } from "@/lib/session";
 
 type DashboardPageProps = {
@@ -54,43 +52,49 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const sessionUser = await requireSessionUser();
   const params = await searchParams;
 
-  const currentUser = await db.user.findUnique({
-    where: { id: sessionUser.id },
-    include: {
-      subscription: true,
-      entryPackage: true,
-      workoutPlan: true,
-      documents: true,
-      assignedInstructor: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true
-        }
-      },
-      assignedSubscribers: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true
+  // Tutto quello che non dipende da altro parte insieme: l'utente, la sua foto
+  // e, per l'admin, i dati dei riquadri (il ruolo della sessione basta per
+  // decidere se avviarli; a decidere cosa si vede resta il ruolo letto dal DB).
+  const sessionIsAdmin = sessionUser.role === UserRole.ADMIN;
+  const adminDataPromise = sessionIsAdmin ? loadAdminDashboardData() : null;
+  // Se poi non serve (ruolo cambiato) un suo errore non deve restare senza gestore.
+  adminDataPromise?.catch(() => undefined);
+
+  const [currentUser, profilePhotoUrl, certReviewCount] = await Promise.all([
+    db.user.findUnique({
+      where: { id: sessionUser.id },
+      include: {
+        subscription: true,
+        entryPackage: true,
+        workoutPlan: true,
+        documents: true,
+        assignedInstructor: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
         },
-        orderBy: { lastName: "asc" }
+        assignedSubscribers: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          },
+          orderBy: { lastName: "asc" }
+        }
       }
-    }
-  });
+    }),
+    getProfilePhotoUrl(sessionUser.id),
+    // Contatore dei certificati (ri)caricati e non ancora controllati (solo admin).
+    sessionIsAdmin ? getCertReviewCount() : 0
+  ]);
 
   if (!currentUser) {
     redirect("/login");
   }
-
-  const profilePhotoUrl = await getProfilePhotoUrl(currentUser.id);
-
-  // Contatore per il badge in sidebar: certificati (ri)caricati dagli iscritti e
-  // non ancora controllati dall'admin (solo per gli admin).
-  const certReviewCount =
-    currentUser.role === UserRole.ADMIN ? await countMedicalCertificatesToReview(db) : 0;
 
   return (
     <main className="dashboard-shell page-enter">
@@ -111,7 +115,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <AdminView
             currentUserId={currentUser.id}
             accessCode={currentUser.accessCode}
-            certReviewCount={certReviewCount}
+            certReviewCount={sessionIsAdmin ? certReviewCount : await getCertReviewCount()}
+            data={await (adminDataPromise ?? loadAdminDashboardData())}
           />
         ) : null}
 
@@ -230,15 +235,9 @@ async function InstructorView({
   );
 }
 
-/* ── Admin view wrapper — fetches pending review data + photos ─────────── */
+/* ── Admin — dati dei riquadri, anteprime firmate e foto ───────────────── */
 
-type AdminViewProps = {
-  currentUserId: string;
-  accessCode: string;
-  certReviewCount: number;
-};
-
-async function AdminView({ currentUserId, accessCode, certReviewCount }: AdminViewProps) {
+async function loadAdminDashboardData() {
   const associationThreshold = new Date();
   associationThreshold.setDate(associationThreshold.getDate() + 14);
   const certificateThreshold = new Date();
@@ -329,38 +328,66 @@ async function AdminView({ currentUserId, accessCode, certReviewCount }: AdminVi
   ]);
 
   const storageConfigured = isDocumentStorageConfigured();
-  const reviewDocuments = await Promise.all(
-    reviewDocumentsRaw.map(async (document) => ({
-      ...document,
-      previewUrl: storageConfigured
-        ? await createDocumentDownloadUrl({ storageKey: document.storageKey, expiresInSeconds: 300 }).catch(
-            () => null
-          )
-        : null
-    }))
-  );
+  const previewUrl = (storageKey: string) =>
+    storageConfigured
+      ? createDocumentDownloadUrl({ storageKey, expiresInSeconds: 300 }).catch(() => null)
+      : Promise.resolve(null);
 
-  // Fetch profile photos for users in access logs
-  const allUserIds = new Set<string>();
-  for (const log of accessLogs) allUserIds.add(log.user.id);
-  const photoUrlMap = await getProfilePhotoUrls(Array.from(allUserIds));
+  // Secondo giro, anche questo tutto insieme: anteprime dei documenti, foto di
+  // chi è entrato, anteprime e foto dei certificati da controllare.
+  const [reviewDocuments, photoUrlMap, certPhotoMap, certPreviews] = await Promise.all([
+    Promise.all(
+      reviewDocumentsRaw.map(async (document) => ({
+        ...document,
+        previewUrl: await previewUrl(document.storageKey)
+      }))
+    ),
+    getProfilePhotoUrls(Array.from(new Set(accessLogs.map((log) => log.user.id)))),
+    getProfilePhotoUrls(certsToReviewRaw.map((c) => c.userId)),
+    Promise.all(certsToReviewRaw.map((c) => previewUrl(c.storageKey)))
+  ]);
 
-  // Certificati da controllare: anteprima firmata + foto profilo per ciascuno.
-  const certPhotoMap = await getProfilePhotoUrls(certsToReviewRaw.map((c) => c.userId));
-  const certsToReview = await Promise.all(
-    certsToReviewRaw.map(async (c) => ({
-      documentId: c.documentId,
-      userId: c.userId,
-      firstName: c.firstName,
-      lastName: c.lastName,
-      uploadedAt: c.uploadedAt,
-      medicalCertificateExpiresAt: c.medicalCertificateExpiresAt,
-      previewUrl: storageConfigured
-        ? await createDocumentDownloadUrl({ storageKey: c.storageKey, expiresInSeconds: 300 }).catch(() => null)
-        : null,
-      photoUrl: certPhotoMap.get(c.userId) ?? null
-    }))
-  );
+  const certsToReview = certsToReviewRaw.map((c, index) => ({
+    documentId: c.documentId,
+    userId: c.userId,
+    firstName: c.firstName,
+    lastName: c.lastName,
+    uploadedAt: c.uploadedAt,
+    medicalCertificateExpiresAt: c.medicalCertificateExpiresAt,
+    previewUrl: certPreviews[index] ?? null,
+    photoUrl: certPhotoMap.get(c.userId) ?? null
+  }));
+
+  return {
+    accessLogs,
+    reviewDocuments,
+    photoUrlMap,
+    overdueInstallments,
+    expiringAssociations,
+    expiringCertificatesRaw,
+    lowActivitySubscribers,
+    certsToReview
+  };
+}
+
+type AdminViewProps = {
+  currentUserId: string;
+  accessCode: string;
+  certReviewCount: number;
+  data: Awaited<ReturnType<typeof loadAdminDashboardData>>;
+};
+
+function AdminView({ currentUserId, accessCode, certReviewCount, data }: AdminViewProps) {
+  const {
+    accessLogs,
+    reviewDocuments,
+    photoUrlMap,
+    overdueInstallments,
+    expiringAssociations,
+    expiringCertificatesRaw,
+    lowActivitySubscribers,
+    certsToReview
+  } = data;
 
   return (
     <AdminDashboard

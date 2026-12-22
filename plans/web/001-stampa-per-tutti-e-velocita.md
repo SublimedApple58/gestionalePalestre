@@ -1,6 +1,9 @@
 # Stampa della scheda per tutti (web + app) e velocità del gestionale web
 
-**Stato:** piano approvato da Tiziano il 2026-12-22, in lavorazione sul ramo `feat/stampa-per-tutti`. Niente rilascio in produzione né OTA prima del suo ok sulle anteprime (`/tmp/hiro-anteprime/stampa-mobile/`).
+**Stato:** lavoro finito il 2026-12-22 sui rami `feat/stampa-per-tutti` (web) e `feat/stampa-scheda` (app), in attesa dell'ok di Tiziano. Niente merge, rilascio in produzione né OTA prima del suo ok sulle anteprime (`/tmp/hiro-anteprime/stampa-mobile/`).
+
+**Cosa è stato fatto, in breve.** La scheda si stampa da tutti i ruoli, dal web (anche da telefono) e dall'app, con un PDF fatto dal server. Lo staff ha la sezione «Schede». Il web ha una cornice fissa: al clic compare subito lo skeleton della sezione e i dati entrano con una transizione di 200 ms. Utenti e Accessi sono a pagine da 50 con ricerca e filtri sul server (Utenti: da 18,9 MB a 135 KB). La fase 5 (build nativa) è stata tolta: l'app si aggiorna via OTA.
+
 Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in produzione).
 
 ## Obiettivo
@@ -25,6 +28,19 @@ Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in pro
 | Dashboard | 0,40 s | 0,30 s | 101 KB |
 | Accessi | — | 0,26 s | 304 KB |
 | Rate, Certificati, Documenti, Associazioni, Trainer, Profilo | — | 0,18–0,23 s | 28–61 KB |
+
+### Velocità dopo le fasi 6-8 (build di produzione in locale, 22/12/2026, stessi script)
+| Sezione | Clic → primo segno | Peso pagina | Nodi in pagina |
+|---|---|---|---|
+| Utenti | skeleton dopo 11–19 ms (prima: niente per 3,1 s) | 135 KB (prima 18,9 MB) | 1.480 (prima 27.000) |
+| Dashboard | skeleton dopo 7–9 ms | 129 KB | 806 |
+| Statistiche | skeleton dopo 9–46 ms | 63 KB | 703 |
+| Accessi | skeleton subito | 112 KB (prima 304 KB) | 50 righe per pagina (prima 200) |
+| Schede, Trainer, Profilo | skeleton dopo 5–11 ms | 380 / — / 54 KB | — |
+
+- Si confrontano bene con il «prima»: il tempo in cui compare qualcosa dopo il clic, il peso e i nodi.
+- **Non** si confronta il tempo di arrivo dei dati: dal Mac ogni domanda al database (Stati Uniti) costa circa 0,2 s, da Vercel pochi millisecondi. In locale i dati arrivano dopo 0,3–2,5 s; il numero vero va misurato sull'anteprima Vercel dopo il push (da chiedere a Tiziano).
+- Drawer utente: aperto dopo 60–100 ms dal clic con intestazione e skeleton; prima il dettaglio di tutti i 1.200 utenti viaggiava con la pagina.
 
 - Nessuna sezione ha uno stato di caricamento: dopo il clic non succede niente finché il server non ha risposto. Dopo una pausa la prima risposta arriva in circa 1 s.
 - La shell (sidebar) è dentro ogni pagina, non in un layout comune: a ogni clic viene ricostruita.
@@ -62,12 +78,14 @@ Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in pro
   - **Fase 4.** App, ramo `feat/stampa-scheda` di `gestionale-mobile` (`768d1b5`, `e3c6a7e`, solo locale). Provata a mano sul simulatore (Expo Go, iPhone 17 Pro, server web locale): dal dettaglio scheda dell'iscritto e dalle righe scheda dell'allievo (istruttore) «Stampa» scarica il PDF (2,1 MB) e apre il foglio di condivisione di iPhone, che offre «Print», «Salva su File», «Markup», «Copy»; «Print» apre il pannello di stampa A4 (4 pagine). Il tasto torna «Stampa» appena compare il foglio. Le modifiche di prova (`app.json`, `authStore.tsx`) sono state tolte; simulatore, Metro e server locale spenti.
   - **Fase 6.** Shell fissa: le pagine autenticate stanno nel gruppo `app/(shell)/` con un solo `layout.tsx` che monta `AuthenticatedShell` (utente, voci, badge certificati); la voce attiva si ricava dall'indirizzo (`navHrefForPathname`). La pagina di stampa e `checkout/{success,failure,mobile-return}` restano fuori. Un `loading.tsx` per sezione con skeleton della stessa forma (`components/skeletons/`), dati in ingresso con `.page-enter` (200 ms). Ogni pagina ha una query in meno (l'utente per la shell). Sistemato anche il titolo di «Abbonamento» che da telefono finiva sotto l'header.
   - **Fase 7.** Utenti dal server: ricerca, ordine, filtri e pagina stanno nell'indirizzo (`q`, `ordine`, `assoc`, `abb`, `cert`, `campo`, `dal`, `al`, `pagina`) e si applicano sul server (`lib/user-list.ts`, regole identiche a prima, con test). 50 righe per pagina con i soli campi della tabella, pagine numerate. Il dettaglio (pagamenti, rate, schede, documenti) si carica solo all'apertura del drawer (`utente=<id>`), che compare subito con l'intestazione e uno skeleton. In locale: HTML da 18,9 MB a 149 KB, nodi da 27.000 a 1.450. Sistemati i filtri che da telefono uscivano dallo schermo (c'era già in produzione).
-- **In corso:** fase 8 (Accessi, Dashboard, Statistiche e ritocchi; misure prima/dopo).
+  - **Fase 8.** Accessi a pagine da 50 (`components/ui/paged-list.tsx`, `pagina=` nell'indirizzo; con un periodo non c'è più il tetto di 1.000 righe). Dashboard: utente, foto, conteggio certificati e dati dei riquadri admin partono insieme, poi anteprime e foto insieme (prima erano sei passaggi in fila); il conteggio certificati è condiviso con il layout (`lib/services/shell-data.ts`). Profilo: utente e foto insieme. Statistiche: da telefono il titolo finiva sotto l'header, sistemato. Statistiche e le altre sezioni erano già una sola tornata di query. Misure «dopo» nella tabella sopra.
+- **In corso:** niente. Tutte le fasi sono chiuse (la 5 era stata tolta).
 - **Manca:**
-  - Fase 4, non provato: Android (nessun emulatore; lì l'app apre la pagina di stampa del web nel browser interno) e la riga scheda nel dettaglio utente dell'admin (stesso codice della riga dell'istruttore).
-  - Fase 8.
-  - STOP finale: nessun merge su `master`, nessun rilascio, nessun OTA prima dell'ok di Tiziano sulle anteprime in `/tmp/hiro-anteprime/stampa-mobile/`.
-- **Prossimo passo:** fase 8. Accessi: oggi 200 righe (304 KB, pagina alta 20.000 px) → pagine da 50 come Utenti. Dashboard admin: le query in fila (utente, foto, conteggio, poi le 7 in parallelo, poi anteprime e foto) vanno messe in parallelo. Statistiche: controllare da telefono (il titolo potrebbe finire sotto l'header). Poi misure con `timing.mjs` e `click-timing.mjs` su una build di produzione locale (`next build` + `next start -p 4317`).
+  - Non provato, fase 4: Android (nessun emulatore; lì l'app apre la pagina di stampa del web nel browser interno) e la riga scheda nel dettaglio utente dell'admin (stesso codice della riga dell'istruttore).
+  - Non provato, fase 7: i salvataggi dal drawer utente (ruolo, abbonamento, documenti…) e «Aggiungi utente», perché in questa sessione il database era in sola lettura. Le azioni del drawer non sono cambiate e fanno solo `revalidatePath("/utenti")`, quindi la pagina si aggiorna restando su filtri e utente aperti; va fatto un giro a mano sull'anteprima.
+  - Tempi di arrivo dei dati misurati su Vercel (serve un push del ramo).
+  - STOP: nessun merge su `master`, nessun rilascio, nessun OTA prima dell'ok di Tiziano sulle anteprime in `/tmp/hiro-anteprime/stampa-mobile/`.
+- **Prossimo passo:** aspettare l'ok di Tiziano sulle anteprime. Poi, su sua richiesta: push di `feat/stampa-per-tutti` (anteprima Vercel, giro a mano dei salvataggi dal drawer e misure dei tempi), merge su `master`; per l'app, OTA sul canale di produzione dal ramo `feat/stampa-scheda` (iOS e Android) solo dopo che il web è in produzione, perché l'app chiama `print-link`.
 - **Decisioni tecniche:**
   - Istruttore: vede le schede create da lui, assegnate a lui o a un suo allievo. La copia personale solo per i suoi allievi o per le schede create da lui.
   - Lo stesso indirizzo `/schede` serve iscritto («Le mie schede») e staff («Schede»).
@@ -82,8 +100,9 @@ Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in pro
 - **File toccati (web, fase 3):** `app/api/schede/[id]/pdf/route.ts`, `app/api/mobile/workouts/templates/[id]/print-link/route.ts`, `lib/print-token.ts`, `lib/services/scheda-pdf-service.ts`, `next.config.ts`, `package.json`, `pnpm-lock.yaml`.
 - **File toccati (web, fase 6):** `app/(shell)/layout.tsx`, `app/(shell)/*/loading.tsx`, pagine spostate in `app/(shell)/`, `components/skeletons/{sk,page-skeletons}.tsx`, `components/layout/{authenticated-shell,shell-user}.tsx`, `components/dashboard/full-list-shell.tsx`, `lib/navigation.ts`, `app/globals.css` (blocco «Skeleton e ingresso dei dati»), test `navigation`.
 - **File toccati (web, fase 7):** `app/(shell)/utenti/page.tsx`, `lib/user-list.ts`, `lib/services/user-list-service.ts`, `components/dashboard/{user-management,user-edit-drawer}.tsx`, `app/globals.css` (pagine numerate, filtri da telefono, skeleton del drawer), test `user-list`.
+- **File toccati (web, fase 8):** `app/(shell)/{accessi,dashboard,profilo}/page.tsx`, `app/(shell)/layout.tsx`, `components/ui/paged-list.tsx`, `lib/services/shell-data.ts`, `app/globals.css` (Statistiche da telefono, elenco a pagine).
 - **File toccati (app, `gestionale-mobile`):** `src/services/schedaPrint.ts`, `src/hooks/useSchedaPrint.ts`, `src/screens/workouts/WorkoutDetailScreen.tsx`, `app/(admin)/users/[id].tsx`, `app/(instructor)/students/[id].tsx`.
-- **Rami e commit:** `gestionale` → `feat/stampa-per-tutti` (da `master`@`bdaa02c`; `7461830`, `f0637e5`, `3959b85`, `f5aeefa`, `1c48182`; spinto su origin fino a `f5aeefa`, anteprima Vercel `gestionale-palestre-84pbtm714-reglo.vercel.app`). `gestionale-mobile` → `feat/stampa-scheda` (da `master`@`ec96d11`; `768d1b5`, solo locale).
+- **Rami e commit:** `gestionale` → `feat/stampa-per-tutti` (da `master`@`bdaa02c`; `7461830`, `f0637e5`, `3959b85`, `f5aeefa`, `1c48182`, `d897944`, `704ad5f` (fase 6), `4b9a670` (fase 7), poi la fase 8; spinto su origin fino a `f5aeefa`, anteprima Vercel `gestionale-palestre-84pbtm714-reglo.vercel.app`). `gestionale-mobile` → `feat/stampa-scheda` (da `master`@`ec96d11`; `768d1b5`, `e3c6a7e`, solo locale).
 
 ## Appunti per le fasi 6-8 (ricognizione, niente codice)
 - La shell (`AuthenticatedShell`) oggi è dentro ogni pagina (12 file la usano) e non c'è nessun `loading.tsx`: per avere sidebar fissa e skeleton subito serve un layout condiviso (gruppo di route) che carichi utente e voci di menu una volta sola. `dashboardBadge` lo passa solo `app/dashboard/page.tsx`: nel layout va calcolato a parte.
