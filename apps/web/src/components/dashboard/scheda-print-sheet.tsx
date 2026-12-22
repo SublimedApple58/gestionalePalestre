@@ -86,9 +86,12 @@ export function SchedaPrintSheet({
   footerFontFamily = "sans-serif"
 }: SchedaPrintSheetProps) {
   const { detail, member, assignedAt } = scheda;
-  const memberName = `${member.firstName} ${member.lastName}`.trim();
+  // Senza iscritto è la copia "senza nome" che lo staff stampa dalla scheda.
+  const memberName = member ? `${member.firstName} ${member.lastName}`.trim() : null;
   const instructorName = `${detail.createdBy.firstName} ${detail.createdBy.lastName}`.trim();
-  const footerLabel = cssString(`House of Muscle · ${memberName} · ${detail.name}`);
+  const footerLabel = cssString(
+    ["House of Muscle", memberName, detail.name].filter(Boolean).join(" · ")
+  );
   const footerFont = `600 8.5pt/1 ${footerFontFamily}`;
 
   // @page vive qui (e non in stampa.css) perché il piè di pagina porta il nome
@@ -110,16 +113,18 @@ export function SchedaPrintSheet({
         <img src="/logo-print.png" alt="House of Muscle" className="stampa-logo" />
         <div className="stampa-head-text">
           <p className="stampa-kicker">Scheda di allenamento</p>
-          <h1 className="stampa-member">{memberName}</h1>
-          <p className="stampa-name">{detail.name}</p>
+          <h1 className="stampa-member">{memberName ?? detail.name}</h1>
+          {memberName ? <p className="stampa-name">{detail.name}</p> : null}
         </div>
       </header>
 
       <dl className="stampa-facts">
-        <div>
-          <dt>Assegnata il</dt>
-          <dd>{dateFormatter.format(new Date(assignedAt))}</dd>
-        </div>
+        {assignedAt ? (
+          <div>
+            <dt>Assegnata il</dt>
+            <dd>{dateFormatter.format(new Date(assignedAt))}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>Aggiornata il</dt>
           <dd>{dateFormatter.format(new Date(detail.updatedAt))}</dd>

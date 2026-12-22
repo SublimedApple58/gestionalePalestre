@@ -1,6 +1,6 @@
 # Stampa della scheda per tutti (web + app) e velocità del gestionale web
 
-**Stato:** piano scritto il 2026-12-22, **in attesa dell'ok di Tiziano**. Nessun codice scritto.
+**Stato:** piano approvato da Tiziano il 2026-12-22, in lavorazione sul ramo `feat/stampa-per-tutti`. Niente rilascio in produzione né OTA prima del suo ok sulle anteprime (`/tmp/hiro-anteprime/stampa-mobile/`).
 Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in produzione).
 
 ## Obiettivo
@@ -38,26 +38,32 @@ Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in pro
 2. **Web: sezione «Schede» per lo staff.** Elenco delle schede con ricerca e «Stampa» su ognuna. Resta la stampa dal drawer utente.
 3. **PDF dal server.** Il server produce il PDF dal foglio già esistente (stesso aspetto ovunque, circa 4 MB) e rilascia un link temporaneo per l'app. Sul web da telefono compare «Scarica PDF».
 4. **App, via OTA.** Tasto «Stampa» nel dettaglio scheda (tutti i ruoli) e sulle righe scheda di utente e allievo. Scarica il PDF e apre il foglio di sistema.
-5. **App, build degli store.** `expo-print` ed `expo-sharing`: finestra di stampa nativa anche su Android. Da fare solo se Tiziano la vuole ora.
+5. ~~App, build degli store.~~ **Annullata:** l'app Android non è ancora sugli store, niente build. L'app va in OTA (iOS e Android, canale production).
 
 ### Blocco B — Velocità
 6. **Impalcatura.** Shell fissa, skeleton con la stessa forma dei dati veri per ogni sezione, ingresso dei dati in 150–250 ms senza salti.
 7. **Utenti.** Pagine, ricerca e filtri dal server; lista con i soli campi della tabella; dettaglio caricato all'apertura del drawer.
 8. **Altre sezioni.** Accessi, Dashboard, Statistiche e ritocchi alle altre; misure prima/dopo con gli stessi script.
 
-## Decisioni da prendere (Tiziano)
-1. Build degli store subito, o prima OTA e build dopo?
-2. Stampa dalla scheda per lo staff: copia senza nome, o scelta dell'iscritto?
-3. Nuova voce «Schede» nella sidebar del web per admin e istruttori: sì o no?
-4. Schede personali create dall'iscritto nell'app: dentro o fuori dalla prima versione?
-5. Utenti: pagine numerate o scroll infinito?
+## Decisioni prese (Tiziano, 2026-12-22)
+1. Niente build degli store: l'app Android non è ancora pubblicata, gli iscritti Android usano il web dal browser del telefono. App in OTA appena pronta. Per questo la stampa e le pagine dell'iscritto sul web devono essere comode a 390 px, con «Stampa» ben visibile.
+2. Stampa dalla scheda per lo staff: copia senza nome.
+3. Voce «Schede» nella sidebar del web per admin e istruttori: sì.
+4. Schede personali create dall'iscritto nell'app: fuori per ora.
+5. Utenti: pagine numerate.
+6. Procedere di fila (stampa, poi fasi 6-8) senza fermarsi tra le fasi. Verifiche minime e veloci.
 
 ## Stato
-- **Fatto:** ricognizione e misure «prima».
-- **In corso:** niente.
-- **Prossimo passo:** aspettare l'ok di Tiziano e le risposte alle cinque decisioni; poi partire dalla fase 1.
-- **Decisioni:** nessuna ancora.
-- **File toccati:** solo questo piano.
+- **Fatto:**
+  - Ricognizione e misure «prima».
+  - **Fase 1.** Pagina di stampa aperta a tutti i ruoli (`authorizeSchedaPrint` + `loadPrintableScheda` in `workout-template-service.ts`); copia senza nome per lo staff; vista da telefono rifatta (barra in alto, «Stampa» fisso in basso); «Stampa» dell'iscritto pieno e a tutta larghezza sul telefono.
+  - **Fase 2.** `/schede` per lo staff: elenco con ricerca e «Stampa» su ogni riga (`staff-schede-list.tsx`), dettaglio `/schede/[id]` aperto allo staff, voce «Schede» in sidebar e barra in basso per admin e istruttori.
+- **In corso:** fase 3 (PDF dal server).
+- **Prossimo passo:** provare Chromium in una funzione Vercel su un'anteprima del ramo: route che apre `/schede/[id]/stampa` con un token interno e restituisce il PDF.
+- **Decisioni tecniche:**
+  - Istruttore: vede le schede create da lui, assegnate a lui o a un suo allievo. La copia personale solo per i suoi allievi o per le schede create da lui.
+  - Lo stesso indirizzo `/schede` serve iscritto («Le mie schede») e staff («Schede»).
+- **File toccati (web):** `app/schede/page.tsx`, `app/schede/[id]/page.tsx`, `app/schede/[id]/stampa/{page.tsx,stampa.css}`, `components/dashboard/{staff-schede-list,scheda-print-frame,scheda-print-sheet}.tsx`, `components/layout/authenticated-shell.tsx`, `lib/navigation.ts`, `lib/services/workout-template-service.ts`, `app/globals.css`, test `scheda-print-access`, `scheda-print-sheet`, `navigation`.
 
 ## Appunti tecnici
 - Un solo foglio: `SchedaPrintSheet` resta l'unica impaginazione. Niente HTML duplicato nell'app (con `expo-print` in HTML il foglio verrebbe impaginato dal motore del telefono, diverso da quello del web).

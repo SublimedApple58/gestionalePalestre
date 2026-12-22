@@ -93,6 +93,20 @@ describe("SchedaPrintSheet", () => {
     expect(screen.getByAltText("House of Muscle")).toBeInTheDocument();
   });
 
+  it("copia senza nome (staff): la scheda fa da titolo, niente iscritto né data di assegnazione", () => {
+    const { container } = render(
+      <SchedaPrintSheet scheda={{ ...schedaFixture, member: null, assignedAt: null }} />
+    );
+
+    expect(container.querySelector(".stampa-member")?.textContent).toBe("Tonificazione dolce");
+    expect(container.querySelector(".stampa-name")).toBeNull();
+    const facts = Array.from(container.querySelectorAll(".stampa-facts dt")).map((dt) => dt.textContent);
+    expect(facts).toEqual(["Aggiornata il", "Istruttore"]);
+    expect(container.querySelector("style")?.textContent).toContain(
+      'content: "House of Muscle · Tonificazione dolce"'
+    );
+  });
+
   it("mostra la foto solo se l'esercizio ce l'ha: niente riquadro vuoto", async () => {
     // L'ottimizzatore non risponde → la foto deve ripiegare sull'originale.
     const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));

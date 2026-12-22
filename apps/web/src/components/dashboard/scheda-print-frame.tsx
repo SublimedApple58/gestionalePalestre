@@ -6,8 +6,9 @@ import { Printer, X } from "lucide-react";
 /** Impaginazione degli esercizi: due colonne (meno fogli) o una colonna. */
 type SheetLayout = "due" | "una";
 
-const LAYOUT_OPTIONS: { value: SheetLayout; label: string }[] = [
-  { value: "due", label: "2 colonne · meno fogli" },
+/** `hint` si vede solo dove c'è spazio (non sul telefono). */
+const LAYOUT_OPTIONS: { value: SheetLayout; label: string; hint?: string }[] = [
+  { value: "due", label: "2 colonne", hint: "meno fogli" },
   { value: "una", label: "1 colonna" }
 ];
 
@@ -70,13 +71,19 @@ export function SchedaPrintFrame({ children }: { children: ReactNode }) {
               onClick={() => setLayout(option.value)}
             >
               {option.label}
+              {option.hint ? <span className="stampa-seg-hint"> · {option.hint}</span> : null}
             </button>
           ))}
         </div>
         <div className="stampa-toolbar-actions">
-          <button type="button" className="stampa-btn stampa-btn--ghost" onClick={handleClose}>
+          <button
+            type="button"
+            className="stampa-btn stampa-btn--ghost stampa-btn--close"
+            onClick={handleClose}
+            aria-label="Chiudi"
+          >
             <X size={18} aria-hidden="true" />
-            Chiudi
+            <span className="stampa-btn-label">Chiudi</span>
           </button>
           <button
             type="button"

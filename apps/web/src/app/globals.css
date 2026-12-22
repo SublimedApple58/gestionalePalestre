@@ -3770,6 +3770,13 @@ tbody tr:hover td:first-child {
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
+/* Con sei voci (admin) le colonne sono strette: etichette più compatte. */
+.app-bottom-nav--dense .bottom-nav-link {
+  padding-left: 1px;
+  padding-right: 1px;
+  font-size: 9.5px;
+  letter-spacing: 0;
+}
 .bottom-nav-link.active span {
   opacity: 1;
   transform: translateY(-1px);
@@ -5718,6 +5725,189 @@ tbody tr:hover td:first-child {
 }
 .scheda-print-btn svg {
   color: var(--brand);
+}
+/* Sul telefono «Stampa» è il tasto principale della scheda: pieno, a tutta
+   larghezza, alto abbastanza per il pollice. */
+@media (max-width: 640px) {
+  .scheda-print-btn {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-height: 52px;
+    margin-top: 20px;
+    border-radius: 14px;
+    border-color: var(--brand);
+    background: var(--brand);
+    font-size: 16px;
+    color: #fff;
+  }
+  .scheda-print-btn:hover,
+  .scheda-print-btn:focus-visible {
+    background: var(--brand);
+  }
+  .scheda-print-btn:active {
+    transform: translateY(1px);
+  }
+  .scheda-print-btn svg {
+    color: #fff;
+  }
+}
+
+/* ── Schede per lo staff (/schede per admin e istruttori) ── */
+.staff-schede {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.staff-schede-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border-quiet);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-soft);
+  transition: border-color var(--transition-fast);
+}
+.staff-schede-search:focus-within {
+  border-color: var(--brand);
+}
+.staff-schede-search input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+}
+.staff-schede-search input::placeholder {
+  color: var(--text-soft);
+}
+.staff-schede-count {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.staff-schede-none {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--text-soft);
+}
+.staff-schede-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-quiet);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.staff-scheda-row {
+  display: flex;
+  align-items: stretch;
+}
+.staff-scheda-row + .staff-scheda-row {
+  border-top: 1px solid var(--border-quiet);
+}
+.staff-scheda-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 68px;
+  padding: 12px 40px 12px 18px;
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--transition-fast);
+}
+.staff-scheda-main:hover,
+.staff-scheda-main:focus-visible {
+  background: rgba(255, 255, 255, 0.04);
+}
+.staff-scheda-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.staff-scheda-meta {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-soft);
+}
+.staff-scheda-chevron {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  margin-top: -9px;
+  color: var(--text-soft);
+  transition: transform var(--transition-fast), color var(--transition-fast);
+}
+.staff-scheda-main:hover .staff-scheda-chevron,
+.staff-scheda-main:focus-visible .staff-scheda-chevron {
+  transform: translateX(3px);
+  color: var(--text);
+}
+.staff-scheda-print {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-left: 1px solid var(--border-quiet);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.staff-scheda-print svg {
+  color: var(--brand);
+  transition: color var(--transition-fast);
+}
+.staff-scheda-print:hover,
+.staff-scheda-print:focus-visible {
+  background: var(--brand);
+  color: #fff;
+}
+.staff-scheda-print:hover svg,
+.staff-scheda-print:focus-visible svg {
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .staff-schede-count,
+  .staff-scheda-date {
+    display: none;
+  }
+  .staff-scheda-main {
+    padding: 14px 12px 14px 16px;
+  }
+  .staff-scheda-chevron {
+    display: none;
+  }
+  /* Sul telefono resta l'icona, grande quanto un dito. */
+  .staff-scheda-print {
+    width: 64px;
+    padding: 0;
+    justify-content: center;
+  }
+  .staff-scheda-print span {
+    display: none;
+  }
+  .staff-scheda-print svg {
+    width: 22px;
+    height: 22px;
+  }
 }
 
 .scheda-sessions {

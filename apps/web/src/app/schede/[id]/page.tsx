@@ -5,9 +5,9 @@ import { db, UserRole } from "@gestionale/db";
 
 import { MemberSchedaDetail } from "@/components/dashboard/member-scheda-detail";
 import { AuthenticatedShell } from "@/components/layout/authenticated-shell";
-import { requireRole } from "@/lib/session";
+import { requireSessionUser } from "@/lib/session";
 import {
-  getTemplateDetail,
+  getTemplateDetailForViewer,
   type WorkoutTemplateDetail
 } from "@/lib/services/workout-template-service";
 import {
@@ -69,17 +69,20 @@ export default async function SchedaDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await requireRole([UserRole.SUBSCRIBER]);
+  const user = await requireSessionUser();
   const { id } = await params;
 
   let detail: WorkoutTemplateDetail;
   try {
-    // getTemplateDetail applica già il controllo accessi: una scheda non
-    // assegnata all'iscritto lancia FORBIDDEN → 404.
-    detail = await getTemplateDetail(db, id, user.id);
+    // Controllo accessi nel servizio: l'iscritto vede le schede assegnate a
+    // lui, l'istruttore le sue e quelle dei suoi allievi, l'admin tutte.
+    // Ogni altro caso → 404.
+    detail = await getTemplateDetailForViewer(db, id, { id: user.id, role: user.role });
   } catch {
     notFound();
   }
+
+  const isMember = user.role === UserRole.SUBSCRIBER;
 
   const photoByExerciseId = await buildPhotoMap(detail);
 
@@ -91,7 +94,7 @@ export default async function SchedaDetailPage({
       <main className="profile-shell">
         <Link href="/schede" className="scheda-back-link">
           <ChevronLeft size={16} aria-hidden="true" />
-          Le mie schede
+          {isMember ? "Le mie schede" : "Schede"}
         </Link>
 
         <MemberSchedaDetail detail={detail} photoByExerciseId={photoByExerciseId} />

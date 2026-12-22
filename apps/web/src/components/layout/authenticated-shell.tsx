@@ -210,7 +210,7 @@ export function AuthenticatedShell({
       </Layout>
 
       {/* ── Mobile bottom nav ────────────────────────────── */}
-      <Footer className="app-bottom-nav">
+      <Footer className={navItems.length >= 6 ? "app-bottom-nav app-bottom-nav--dense" : "app-bottom-nav"}>
         <nav
           style={{
             display: "flex",
