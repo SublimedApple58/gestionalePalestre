@@ -40,3 +40,23 @@ export function getAppNavigationItems(currentPath: string, role?: UserRole): App
     active: item.href === currentPath
   }));
 }
+
+const NAV_HREFS: readonly AppNavHref[] = [
+  "/dashboard",
+  "/utenti",
+  "/statistiche",
+  "/profilo",
+  "/checkout",
+  "/schede",
+  "/trainer"
+];
+
+/**
+ * Voce di menu a cui appartiene un indirizzo. Le pagine «Vedi tutti» della home
+ * (accessi, rate, certificati, documenti, associazioni) non hanno una voce
+ * propria: restano sotto Dashboard.
+ */
+export function navHrefForPathname(pathname: string | null | undefined): AppNavHref {
+  const first = `/${(pathname ?? "").split("/")[1] ?? ""}`;
+  return NAV_HREFS.find((href) => href === first) ?? "/dashboard";
+}

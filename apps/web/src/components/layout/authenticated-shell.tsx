@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { BarChart3, ClipboardList, CreditCard, Dumbbell, LayoutDashboard, LogOut, User, Users } from "lucide-react";
 import { Layout, Menu, Button, Drawer, Typography } from "antd";
@@ -10,14 +11,19 @@ import { type UserRole } from "@gestionale/db";
 import { logoutAction } from "@/app/actions/auth-actions";
 import { PolicyGate } from "@/components/policies/policy-gate";
 import { SddMandateGate } from "@/components/sdd/sdd-mandate-gate";
-import { type AppNavHref, getAppNavigationItems } from "@/lib/navigation";
+import { ShellRoleProvider } from "@/components/layout/shell-user";
+import { type AppNavHref, getAppNavigationItems, navHrefForPathname } from "@/lib/navigation";
 
 const { Sider, Header, Content, Footer } = Layout;
 const { Text } = Typography;
 
 type AuthenticatedShellProps = {
   children: React.ReactNode;
-  currentPath: AppNavHref;
+  /**
+   * Voce attiva. Di norma si ricava dall'indirizzo (la shell vive nel layout e
+   * resta montata tra una sezione e l'altra); il prop serve solo a forzarla.
+   */
+  currentPath?: AppNavHref;
   /** Contatore mostrato come badge sulla voce Dashboard (es. certificati da controllare). */
   dashboardBadge?: number;
   user: {
@@ -48,11 +54,13 @@ const BOTTOM_NAV_ICONS: Record<string, React.ReactNode> = {
 
 export function AuthenticatedShell({
   children,
-  currentPath,
+  currentPath: forcedPath,
   dashboardBadge = 0,
   user
 }: AuthenticatedShellProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const pathname = usePathname();
+  const currentPath = forcedPath ?? navHrefForPathname(pathname);
   const navItems = getAppNavigationItems(currentPath, user.role);
 
   const badgeFor = (href: string): number => (href === "/dashboard" ? dashboardBadge : 0);
@@ -205,7 +213,7 @@ export function AuthenticatedShell({
       {/* ── Main content ─────────────────────────────────── */}
       <Layout className="app-content-layout">
         <Content style={{ minHeight: "100vh" }}>
-          {children}
+          <ShellRoleProvider value={user.role}>{children}</ShellRoleProvider>
         </Content>
       </Layout>
 

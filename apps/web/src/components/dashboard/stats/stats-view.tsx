@@ -75,7 +75,7 @@ export function StatsView({
   const weekdays = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
   return (
-    <main className="stats-shell">
+    <main className="stats-shell page-enter">
       {/* Header */}
       <header className="stats-top">
         <div>

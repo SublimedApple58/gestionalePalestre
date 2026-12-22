@@ -228,7 +228,7 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
   return (
     <>
       {/* ── Pagina utenti ─────────────────────────────────────────── */}
-      <div className="utenti-page">
+      <div className="utenti-page page-enter">
 
         {/* Header pagina */}
         <header className="utenti-header">

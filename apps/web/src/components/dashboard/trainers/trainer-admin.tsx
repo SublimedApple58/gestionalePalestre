@@ -77,7 +77,7 @@ export function TrainerAdmin({ trainers }: { trainers: AdminTrainer[] }) {
   const openEdit = (t: AdminTrainer) => setDraft({ ...t, whatsappNumber: formatItalianMobile(t.whatsappNumber), newPhoto: null });
 
   return (
-    <main className="dashboard-shell">
+    <main className="dashboard-shell page-enter">
     <section className="trainers-admin">
       <header className="trainers-admin-head">
         <div>

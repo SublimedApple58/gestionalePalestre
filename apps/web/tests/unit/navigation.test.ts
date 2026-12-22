@@ -1,6 +1,6 @@
 import { UserRole } from "@gestionale/db";
 
-import { getAppNavigationItems } from "@/lib/navigation";
+import { getAppNavigationItems, navHrefForPathname } from "@/lib/navigation";
 
 describe("app navigation", () => {
   it("imposta attiva la voce dashboard quando il path e' /dashboard", () => {
@@ -24,5 +24,13 @@ describe("app navigation", () => {
     expect(labelOf(UserRole.ADMIN)).toBe("Schede");
     expect(labelOf(UserRole.INSTRUCTOR)).toBe("Schede");
     expect(labelOf(UserRole.SUBSCRIBER)).toBe("Le mie schede");
+  });
+
+  it("ricava la voce attiva dall'indirizzo, con le pagine «Vedi tutti» sotto Dashboard", () => {
+    expect(navHrefForPathname("/utenti")).toBe("/utenti");
+    expect(navHrefForPathname("/schede/abc123")).toBe("/schede");
+    expect(navHrefForPathname("/accessi")).toBe("/dashboard");
+    expect(navHrefForPathname("/rate")).toBe("/dashboard");
+    expect(navHrefForPathname(null)).toBe("/dashboard");
   });
 });

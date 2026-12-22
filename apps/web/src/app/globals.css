@@ -4928,6 +4928,7 @@ tbody tr:hover td:first-child {
 @media (max-width: 980px) {
   .checkout-page {
     padding: 24px 16px 100px;
+    margin-top: 56px; /* altezza dell'header mobile: senza, il titolo ci finiva sotto */
   }
 
   .checkout-tiers {
@@ -7488,4 +7489,169 @@ button.scheda-exercise-thumb:active {
 .trainers-drawer-footer-actions {
   display: flex;
   gap: 10px;
+}
+
+/* ─── SKELETON E INGRESSO DEI DATI ───────────────────────────────────────── */
+/* Al clic sulla sidebar la sezione nuova compare subito con uno skeleton
+   (`loading.tsx`) che ha la forma della pagina vera; quando il server
+   risponde i dati entrano con `.page-enter`. Movimenti brevi, senza rimbalzi:
+   fanno parte del caricamento, quindi restano sempre attivi. */
+
+.sk {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* Un riflesso che attraversa la barra: bianco tenue con una punta del rosso
+   del marchio. Stessa durata per tutte, così la pagina "respira" insieme. */
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.08) 44%,
+    rgba(223, 37, 49, 0.1) 56%,
+    transparent 85%
+  );
+  transform: translateX(-100%);
+  animation: sk-sweep 1.3s var(--ease-smooth) infinite;
+}
+
+@keyframes sk-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.sk-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.sk-panel {
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sk-gap {
+  height: 18px;
+}
+
+.sk-span-2 {
+  grid-column: 1 / -1;
+}
+
+.sk-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Lo skeleton entra in dissolvenza: se il server risponde in un attimo non
+   si vede nemmeno, niente lampi. */
+.sk-page {
+  animation: sk-page-in 160ms ease-out backwards;
+}
+
+@keyframes sk-page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Ingresso dei dati veri. `backwards` e non `both`: finita l'animazione non
+   resta nessun `transform` sul contenitore (i figli `position: fixed`, come
+   la barra «Stampa» da telefono, restano ancorati alla finestra). */
+.page-enter {
+  animation: page-enter 200ms cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Misure prese dalle pagine vere, così all'arrivo dei dati niente salta. */
+.sk-hero {
+  min-height: 230px;
+}
+
+.sk-profilo-head {
+  min-height: 217px;
+}
+
+.sk-event-row {
+  min-height: 95px;
+}
+
+.sk-scheda-row {
+  align-items: center;
+  gap: 16px;
+  min-height: 69px;
+  padding: 0 16px;
+}
+
+.sk-trainer-row {
+  min-height: 106px;
+}
+
+.sk-utenti-row td {
+  height: 66px;
+}
+
+.sk-utenti-filters {
+  gap: 18px 18px;
+}
+
+.sk-info-row {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  align-items: center;
+  gap: 16px;
+  min-height: 49px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.sk-stats-panel {
+  border-radius: 18px;
+}
+
+.schede-list > li.sk-no-rise {
+  animation: none;
+}
+
+@media (max-width: 640px) {
+  .sk-hero {
+    min-height: 351px;
+  }
+
+  .sk-profilo-head {
+    min-height: 349px;
+  }
+
+  .sk-info-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 12px 0;
+  }
+
+  .sk-panel {
+    padding: 20px;
+  }
 }
