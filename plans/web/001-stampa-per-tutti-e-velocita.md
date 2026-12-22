@@ -58,11 +58,17 @@ Seguito di `plans/workouts/002-stampa-scheda.md` (stampa A4 dal web, già in pro
   - Ricognizione e misure «prima».
   - **Fase 1.** Pagina di stampa aperta a tutti i ruoli (`authorizeSchedaPrint` + `loadPrintableScheda` in `workout-template-service.ts`); copia senza nome per lo staff; vista da telefono rifatta (barra in alto, «Stampa» fisso in basso); «Stampa» dell'iscritto pieno e a tutta larghezza sul telefono.
   - **Fase 2.** `/schede` per lo staff: elenco con ricerca e «Stampa» su ogni riga (`staff-schede-list.tsx`), dettaglio `/schede/[id]` aperto allo staff, voce «Schede» in sidebar e barra in basso per admin e istruttori.
-- **In corso:** fase 3 (PDF dal server).
-- **Prossimo passo:** provare Chromium in una funzione Vercel su un'anteprima del ramo: route che apre `/schede/[id]/stampa` con un token interno e restituisce il PDF.
+  - **Fase 3.** PDF dal server: `GET /api/schede/[id]/pdf` (sessione web, Bearer dell'app o link firmato `?t=`), `lib/services/scheda-pdf-service.ts` (puppeteer-core + `@sparticuz/chromium`), `lib/print-token.ts`, `GET /api/mobile/workouts/templates/[id]/print-link` → `{ pdfUrl, pageUrl }`. Tasto «PDF» nella barra della pagina di stampa. Provato sull'anteprima Vercel: 4,7 MB, 8 pagine, 8 s a freddo e 3 s a caldo.
+- **In corso:** fase 4 (app, ramo `feat/stampa-scheda` in `gestionale-mobile`): codice scritto (`src/services/schedaPrint.ts`, `src/hooks/useSchedaPrint.ts`, tasto nel dettaglio scheda e sulle righe scheda di utente/allievo), da provare sul simulatore.
+- **Prossimo passo:** `npm ci` in `gestionale-mobile`, typecheck, prova su un simulatore iPhone con il server locale (`extra.apiBaseUrl` temporaneo, non da committare), catture in `/tmp/hiro-anteprime/stampa-mobile/`. Poi fase 6.
 - **Decisioni tecniche:**
   - Istruttore: vede le schede create da lui, assegnate a lui o a un suo allievo. La copia personale solo per i suoi allievi o per le schede create da lui.
   - Lo stesso indirizzo `/schede` serve iscritto («Le mie schede») e staff («Schede»).
+  - `pnpm add` in questo repo aggiorna Next, React e TypeScript (hanno `latest` nel package.json): le dipendenze nuove si aggiungono a mano nel `package.json` e poi `pnpm install --no-frozen-lockfile`.
+  - `outputFileTracingIncludes`: la chiave è un glob (`/api/schede/*/pdf`, non `[id]`) e il percorso è quello dello store pnpm alla radice.
+  - Le anteprime Vercel sono protette: Chromium si presenta con `VERCEL_AUTOMATION_BYPASS_SECRET`, solo verso il proprio indirizzo.
+  - App senza moduli nativi nuovi: iPhone scarica il PDF e apre il foglio di condivisione (`Share.share`); Android apre la pagina di stampa nel browser interno.
+  - Limite noto: nel PDF del server le emoji non compaiono (il Chromium di Vercel non ha un font emoji); nella stampa dal browser sì.
 - **File toccati (web):** `app/schede/page.tsx`, `app/schede/[id]/page.tsx`, `app/schede/[id]/stampa/{page.tsx,stampa.css}`, `components/dashboard/{staff-schede-list,scheda-print-frame,scheda-print-sheet}.tsx`, `components/layout/authenticated-shell.tsx`, `lib/navigation.ts`, `lib/services/workout-template-service.ts`, `app/globals.css`, test `scheda-print-access`, `scheda-print-sheet`, `navigation`.
 
 ## Appunti tecnici
