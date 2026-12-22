@@ -5,6 +5,10 @@ import type { NextConfig } from "next";
  * le foto esercizio per la stampa della scheda: accetta soltanto le foto del
  * nostro bucket R2 sotto `exercises/`. La query resta libera perché gli URL
  * sono presigned (la firma cambia).
+ *
+ * Non impostare `formats: []` per avere JPEG: in locale funziona, ma Vercel
+ * rifiuta la build (`invalid_img_formats`). Il JPEG lo chiede la pagina con
+ * `Accept: image/jpeg` (vedi scheda-print-photo.tsx).
  */
 function exercisePhotoPatterns(): NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]> {
   const endpoint = process.env.R2_ENDPOINT;
@@ -30,9 +34,6 @@ function exercisePhotoPatterns(): NonNullable<NonNullable<NextConfig["images"]>[
 const nextConfig: NextConfig = {
   transpilePackages: ["@gestionale/db"],
   images: {
-    // Nessuna conversione in WebP: le foto restano JPEG, che nel PDF di stampa
-    // entra così com'è (un WebP verrebbe ricodificato senza compressione).
-    formats: [],
     remotePatterns: exercisePhotoPatterns()
   }
 };

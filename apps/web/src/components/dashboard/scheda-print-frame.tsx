@@ -20,7 +20,7 @@ async function waitForSheetImages(timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   const allLoaded = () =>
     Array.from(document.querySelectorAll<HTMLImageElement>(".stampa-sheet img")).every(
-      (img) => img.complete
+      (img) => img.complete && !img.hasAttribute("data-pending")
     );
 
   while (!allLoaded() && Date.now() < deadline) {

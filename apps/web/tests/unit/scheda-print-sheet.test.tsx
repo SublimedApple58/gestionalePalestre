@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { UserRole, WorkoutSetType, WorkoutTemplateVisibility } from "@gestionale/db";
 
 import { SchedaPrintSheet } from "@/components/dashboard/scheda-print-sheet";
@@ -73,6 +73,15 @@ const text = (root: ParentNode, selector: string) =>
   Array.from(root.querySelectorAll(selector)).map((node) => node.textContent);
 
 describe("SchedaPrintSheet", () => {
+  beforeEach(() => {
+    // Nei test non c'è un ottimizzatore immagini a cui chiedere le foto.
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("intesta il foglio a iscritto, scheda, date e istruttore", () => {
     const { container } = render(<SchedaPrintSheet scheda={schedaFixture} />);
 
@@ -84,15 +93,23 @@ describe("SchedaPrintSheet", () => {
     expect(screen.getByAltText("House of Muscle")).toBeInTheDocument();
   });
 
-  it("mostra la foto solo se l'esercizio ce l'ha: niente riquadro vuoto", () => {
+  it("mostra la foto solo se l'esercizio ce l'ha: niente riquadro vuoto", async () => {
+    // L'ottimizzatore non risponde → la foto deve ripiegare sull'originale.
+    const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+
     const { container } = render(<SchedaPrintSheet scheda={schedaFixture} />);
 
     const items = container.querySelectorAll(".stampa-ex");
     expect(items).toHaveLength(2);
-    // Foto rimpicciolita per la stampa; l'originale resta come ripiego.
-    expect(items[0]?.querySelector("img")).toHaveAttribute(
-      "src",
-      "/_next/image?url=https%3A%2F%2Fexample.test%2Fchest.jpg&w=828&q=75"
+    // Foto rimpicciolita chiesta in JPEG (un WebP gonfierebbe il PDF)…
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/_next/image?url=https%3A%2F%2Fexample.test%2Fchest.jpg&w=828&q=75",
+      { headers: { Accept: "image/jpeg" } }
+    );
+    // …e, se non arriva, l'originale.
+    await waitFor(() =>
+      expect(items[0]?.querySelector("img")).toHaveAttribute("src", "https://example.test/chest.jpg")
     );
     expect(items[1]?.querySelector("img")).toBeNull();
     expect(items[1]).toHaveClass("stampa-ex--no-photo");

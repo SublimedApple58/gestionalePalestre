@@ -25,7 +25,9 @@ La reception stampa la scheda agli iscritti più anziani che non usano l'app. Su
 
 ### Foto rimpicciolite per la stampa
 - Le foto originali sono larghe 2000 px: sul foglio passano dall'ottimizzatore immagini di Next (`/_next/image`, larghezza 828 px, lato lungo circa 1100). Il PDF della scheda di prova scende da 31 MB a 4,7 MB, stessa resa sulla carta.
-- `next.config.ts`: l'ottimizzatore accetta solo le foto del bucket R2 sotto `exercises/` e **non converte in WebP** (`formats: []`). Deve restare così: nel PDF un JPEG entra com'è, un WebP viene ricodificato senza compressione (provato: 39 MB).
+- `next.config.ts`: l'ottimizzatore accetta solo le foto del bucket R2 sotto `exercises/`.
+- Le foto devono arrivare **in JPEG**: nel PDF un JPEG entra com'è, un WebP viene ricodificato senza compressione (provato: 39 MB). Per questo `SchedaPrintPhoto` le scarica con `fetch` e `Accept: image/jpeg` e le mostra da un blob, invece di usare un `<img>` diretto (che riceverebbe WebP).
+- `formats: []` in `next.config.ts` darebbe lo stesso risultato in locale, ma Vercel rifiuta la build (`invalid_img_formats`): non usarlo.
 - Per la stampa le foto sono firmate a inizio giornata UTC e valide 48 ore (`getPrintableScheda`): l'URL resta uguale tutto il giorno e l'ottimizzatore usa la cache invece di rifare le immagini a ogni apertura.
 - Se la foto rimpicciolita non si carica, `SchedaPrintPhoto` ripiega sull'originale.
 
