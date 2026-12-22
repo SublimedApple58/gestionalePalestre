@@ -1,78 +1,47 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Pencil, Search, UserPlus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Pencil, Search, UserPlus } from "lucide-react";
 import { Modal, Button, Input, Typography, Space, Flex } from "antd";
-import {
-  SubscriptionTier,
-  UserRole,
-  type Installment,
-  type InstallmentPlan,
-  type Payment,
-  type UserDocument
-} from "@gestionale/db";
+import { UserRole } from "@gestionale/db";
 
 import { createUserByAdminAction } from "@/app/actions/dashboard-actions";
-import { getMissingDocumentTypes, getMissingOverallDocumentTypes } from "@/lib/documents";
-import {
-  getMedicalCertificateExpiry,
-  medicalCertificateStatus
-} from "@/lib/medical-certificate";
 import { roleLabel } from "@/lib/roles";
+import { type UserListRow } from "@/lib/services/user-list-service";
 import { isSubscriptionActive, tierLabel } from "@/lib/subscription";
+import {
+  paginationItems,
+  userListQueryString,
+  USERS_PAGE_SIZE,
+  type AssociationFilter,
+  type CertificateFilter,
+  type DateField,
+  type SortMode,
+  type SubscriptionFilter,
+  type UserListParams
+} from "@/lib/user-list";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { AccessDateRange } from "./access-date-range";
-import { UserEditDrawer, type DrawerUserRow } from "./user-edit-drawer";
+import { UserEditDrawer, type DrawerUserPreview, type DrawerUserRow } from "./user-edit-drawer";
 
 const { Text } = Typography;
 
-type UserRow = {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  role: UserRole;
-  accessCode: string;
-  phoneNumber: string | null;
-  address: string | null;
-  dateOfBirth: Date | null;
-  createdAt: Date;
-  associationMember: boolean;
-  associationExpiresAt: Date | null;
-  assignedInstructorId: string | null;
-  documents: UserDocument[];
-  assignedInstructor: { firstName: string; lastName: string } | null;
-  subscription: {
-    tier: SubscriptionTier;
-    startsAt: Date;
-    endsAt: Date;
-    deactivatedAt: Date | null;
-    autoRenew: boolean;
-    endsAtManual: boolean;
-    arrearsSuspendedAt: Date | null;
-  } | null;
-  entryPackage: {
-    totalEntries: number;
-    remainingEntries: number;
-    deactivatedAt: Date | null;
-  } | null;
-  payments: Payment[];
-  installmentPlans: (InstallmentPlan & { installments: Installment[] })[];
-  /** Schede di allenamento assegnate all'iscritto (per la stampa dalla reception). */
-  workoutAssignmentsReceived: {
-    assignedAt: Date;
-    template: {
-      id: string;
-      name: string;
-      daysPerWeek: number;
-      createdBy: { firstName: string; lastName: string };
-    };
-  }[];
-};
-
 type UserManagementProps = {
-  users: UserRow[];
+  /** Le righe della pagina corrente, già filtrate e ordinate dal server. */
+  rows: UserListRow[];
+  /** Utenti in tutto e utenti che passano ricerca e filtri. */
+  total: number;
+  matching: number;
+  pageCount: number;
+  /** Parametri applicati dal server (quelli dell'indirizzo). */
+  params: UserListParams;
+  instructors: { id: string; firstName: string; lastName: string; email: string }[];
+  /** Utente aperto nel drawer (`utente=` nell'indirizzo) e il suo dettaglio. */
+  openUserId: string | null;
+  openUser: DrawerUserRow | null;
+  openUserPhotoUrl: string | null;
   errorMessage?: string | null;
   profilePhotoUrls?: Record<string, string>;
 };
@@ -82,13 +51,6 @@ const ROLE_OPTIONS = [
   { value: UserRole.INSTRUCTOR, label: "Istruttore" },
   { value: UserRole.SUBSCRIBER, label: "Iscritto" }
 ];
-
-type SortMode = "alpha" | "registration";
-type AssociationFilter = "all" | "member" | "non_member";
-type SubscriptionFilter = "all" | "active" | "expired" | "none";
-type CertificateFilter = "all" | "valid" | "soon" | "expired" | "missing";
-// Su quale campo data si applica il range selezionato nel calendario.
-type DateField = "registration" | "subscriptionEnd" | "certificateEnd";
 
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: "alpha", label: "Alfabetico" },
@@ -122,108 +84,137 @@ const DATE_FIELD_OPTIONS: { value: DateField; label: string }[] = [
   { value: "certificateEnd", label: "Scad. certificato" }
 ];
 
-export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: UserManagementProps) {
-  const [search, setSearch] = useState("");
-  const [sortMode, setSortMode] = useState<SortMode>("alpha");
-  const [associationFilter, setAssociationFilter] = useState<AssociationFilter>("all");
-  const [subscriptionFilter, setSubscriptionFilter] = useState<SubscriptionFilter>("all");
-  const [certificateFilter, setCertificateFilter] = useState<CertificateFilter>("all");
-  const [dateField, setDateField] = useState<DateField>("registration");
-  const [dateFrom, setDateFrom] = useState<string | null>(null);
-  const [dateTo, setDateTo] = useState<string | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<DrawerUserRow | null>(null);
+/** Attesa dopo l'ultimo tasto prima di chiedere la ricerca al server. */
+const SEARCH_DEBOUNCE_MS = 250;
 
-  const drawerUserRef = useRef<DrawerUserRow | null>(null);
-  // Dopo un salvataggio (revalidatePath) la lista arriva aggiornata: il drawer
-  // legge la riga fresca invece della copia presa al click, cosi' header e
-  // anagrafica mostrano subito i dati nuovi.
-  if (selectedUser) {
-    drawerUserRef.current = users.find((u) => u.id === selectedUser.id) ?? selectedUser;
+const previewOf = (u: DrawerUserPreview): DrawerUserPreview => ({
+  id: u.id,
+  firstName: u.firstName,
+  lastName: u.lastName,
+  email: u.email,
+  role: u.role
+});
+
+export function UserManagement({
+  rows,
+  total,
+  matching,
+  pageCount,
+  params,
+  instructors,
+  openUserId,
+  openUser,
+  openUserPhotoUrl,
+  errorMessage,
+  profilePhotoUrls = {}
+}: UserManagementProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  // Lo stato dei comandi è locale (risposta immediata al clic); la verità è
+  // l'indirizzo, che il server legge per filtrare e tagliare la pagina.
+  const [filters, setFilters] = useState<UserListParams>(params);
+  const [search, setSearch] = useState(params.q);
+  const [drawerUser, setDrawerUser] = useState<DrawerUserPreview | null>(
+    openUser ? previewOf(openUser) : null
+  );
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  // Indirizzi chiesti da qui e non ancora confermati dal server. Se il server
+  // arriva con un indirizzo che non abbiamo chiesto noi (indietro/avanti del
+  // browser, redirect di un'azione, clic su «Utenti»), i comandi lo seguono.
+  const serverKey = userListQueryString(params, openUserId);
+  const requested = useRef<{ last: string; pending: Set<string> }>({
+    last: serverKey,
+    pending: new Set([serverKey])
+  });
+
+  useEffect(() => {
+    const state = requested.current;
+    if (state.pending.has(serverKey)) {
+      if (serverKey === state.last) state.pending = new Set([serverKey]);
+      return;
+    }
+    requested.current = { last: serverKey, pending: new Set([serverKey]) };
+    setFilters(params);
+    setSearch(params.q);
+    setDrawerUser(openUser ? previewOf(openUser) : null);
+    // Solo al cambio di indirizzo: `params` e `openUser` sono quelli di `serverKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverKey]);
+
+  const go = useCallback(
+    (next: UserListParams, openId: string | null) => {
+      const qs = userListQueryString(next, openId);
+      requested.current.last = qs;
+      requested.current.pending.add(qs);
+      startTransition(() => {
+        router.replace(qs ? `/utenti?${qs}` : "/utenti", { scroll: false });
+      });
+    },
+    [router]
+  );
+
+  /** Cambia ricerca, ordine o filtri: si riparte dalla prima pagina. */
+  const update = useCallback(
+    (patch: Partial<UserListParams>) => {
+      const next = { ...filters, ...patch, page: 1 };
+      setFilters(next);
+      go(next, drawerUser?.id ?? null);
+    },
+    [go, filters, drawerUser]
+  );
+
+  const tableTop = useRef<HTMLDivElement | null>(null);
+  const goToPage = (page: number) => {
+    const next = { ...filters, page };
+    setFilters(next);
+    go(next, drawerUser?.id ?? null);
+    tableTop.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+
+  // Ricerca: il campo risponde subito, la richiesta parte a digitazione ferma.
+  useEffect(() => {
+    const q = search.trim();
+    if (q === filters.q) return;
+    const timer = window.setTimeout(() => update({ q }), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [search, filters.q, update]);
+
+  const openDrawer = (row: UserListRow) => {
+    setDrawerUser(previewOf(row));
+    go(filters, row.id);
+  };
+
+  const closeDrawer = useCallback(() => {
+    setDrawerUser(null);
+    go(filters, null);
+  }, [go, filters]);
+
+  // Il dettaglio vale solo se è dell'utente aperto adesso.
+  const detail = drawerUser && openUser && openUser.id === drawerUser.id ? openUser : null;
+
+  // L'indirizzo punta a un utente che non c'è più (eliminato): si chiude.
+  const missingUser = !isPending && !!drawerUser && openUserId === drawerUser.id && !openUser;
+  useEffect(() => {
+    if (missingUser) closeDrawer();
+  }, [missingUser, closeDrawer]);
+
+  // Ultimo utente mostrato: resta nel drawer durante l'animazione di chiusura
+  // e tiene il dettaglio mentre il server lo sta rinfrescando dopo un salvataggio.
+  const shown = useRef<{ preview: DrawerUserPreview; detail: DrawerUserRow | null; photo?: string } | null>(null);
+  if (drawerUser) {
+    const previous = shown.current?.preview.id === drawerUser.id ? shown.current : null;
+    shown.current = {
+      preview: drawerUser,
+      detail: detail ?? previous?.detail ?? null,
+      photo: (detail ? openUserPhotoUrl : null) ?? profilePhotoUrls[drawerUser.id] ?? previous?.photo
+    };
   }
 
-  const handleCloseDrawer = useCallback(() => setSelectedUser(null), []);
-
-  const instructors = users.filter((u) => u.role === UserRole.INSTRUCTOR);
-
-  const filteredUsers = useMemo(() => {
-    const q = search.toLowerCase().trim();
-
-    let list = users.filter((u) => {
-      if (associationFilter === "member" && !u.associationMember) return false;
-      if (associationFilter === "non_member" && u.associationMember) return false;
-      if (subscriptionFilter !== "all") {
-        const active = isSubscriptionActive(u.subscription);
-        // Programmato = ha un abbonamento non disattivato che deve ancora iniziare.
-        const notStarted =
-          !!u.subscription &&
-          !u.subscription.deactivatedAt &&
-          new Date(u.subscription.startsAt) > new Date();
-        if (subscriptionFilter === "active" && !active) return false;
-        // "Scaduti" = ha un abbonamento non attivo E NON futuro (un abbonamento
-        // che deve ancora partire non è scaduto).
-        if (subscriptionFilter === "expired" && (!u.subscription || active || notStarted))
-          return false;
-        if (subscriptionFilter === "none" && u.subscription) return false;
-      }
-      if (certificateFilter !== "all") {
-        // Il certificato medico è un requisito degli iscritti: il filtro
-        // considera solo loro (admin/istruttori esclusi per non fare rumore).
-        if (u.role !== UserRole.SUBSCRIBER) return false;
-        const cert = medicalCertificateStatus(u.documents);
-        if (certificateFilter === "valid" && cert.kind !== "valid") return false;
-        if (certificateFilter === "soon" && cert.kind !== "soon") return false;
-        if (certificateFilter === "expired" && cert.kind !== "expired") return false;
-        if (certificateFilter === "missing" && cert.kind !== "missing") return false;
-      }
-      if (dateFrom || dateTo) {
-        // Range sul campo data scelto. Chi non ha quella data (es. nessun
-        // abbonamento / certificato) esce dai risultati quando il filtro è attivo.
-        const target =
-          dateField === "registration"
-            ? u.createdAt
-            : dateField === "subscriptionEnd"
-            ? u.subscription?.endsAt ?? null
-            : getMedicalCertificateExpiry(u.documents);
-        if (!target) return false;
-        const t = new Date(target).getTime();
-        if (dateFrom && t < new Date(`${dateFrom}T00:00:00`).getTime()) return false;
-        if (dateTo && t > new Date(`${dateTo}T23:59:59.999`).getTime()) return false;
-      }
-      if (!q) return true;
-      // Tokenizza la query su spazi: ogni token deve matchare almeno un campo
-      // (AND tra token, OR tra campi). Così "Mario Rossi", "Rossi Mario" e i
-      // parziali funzionano tutti, non solo l'ordine esatto "Nome Cognome".
-      const haystack =
-        `${u.firstName} ${u.lastName} ${u.email} ${roleLabel(u.role)}`.toLowerCase();
-      return q.split(/\s+/).every((token) => haystack.includes(token));
-    });
-
-    list = [...list].sort((a, b) => {
-      if (sortMode === "registration") {
-        // Più recenti prima (data di iscrizione = createdAt).
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      }
-      // Alfabetico per cognome, poi nome.
-      return (
-        `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, "it", {
-          sensitivity: "base"
-        })
-      );
-    });
-
-    return list;
-  }, [
-    users,
-    search,
-    sortMode,
-    associationFilter,
-    subscriptionFilter,
-    certificateFilter,
-    dateField,
-    dateFrom,
-    dateTo
-  ]);
+  const firstRow = matching === 0 ? 0 : (filters.page - 1) * USERS_PAGE_SIZE + 1;
+  const lastRow = Math.min(matching, firstRow + rows.length - 1);
+  const numberFormat = new Intl.NumberFormat("it-IT");
 
   return (
     <>
@@ -273,9 +264,9 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
                 <button
                   key={opt.value}
                   type="button"
-                  className={`seg-btn ${sortMode === opt.value ? "active" : ""}`}
-                  aria-pressed={sortMode === opt.value}
-                  onClick={() => setSortMode(opt.value)}
+                  className={`seg-btn ${filters.sort === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.sort === opt.value}
+                  onClick={() => update({ sort: opt.value })}
                 >
                   {opt.label}
                 </button>
@@ -290,9 +281,9 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
                 <button
                   key={opt.value}
                   type="button"
-                  className={`seg-btn ${associationFilter === opt.value ? "active" : ""}`}
-                  aria-pressed={associationFilter === opt.value}
-                  onClick={() => setAssociationFilter(opt.value)}
+                  className={`seg-btn ${filters.association === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.association === opt.value}
+                  onClick={() => update({ association: opt.value })}
                 >
                   {opt.label}
                 </button>
@@ -307,9 +298,9 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
                 <button
                   key={opt.value}
                   type="button"
-                  className={`seg-btn ${subscriptionFilter === opt.value ? "active" : ""}`}
-                  aria-pressed={subscriptionFilter === opt.value}
-                  onClick={() => setSubscriptionFilter(opt.value)}
+                  className={`seg-btn ${filters.subscription === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.subscription === opt.value}
+                  onClick={() => update({ subscription: opt.value })}
                 >
                   {opt.label}
                 </button>
@@ -324,9 +315,9 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
                 <button
                   key={opt.value}
                   type="button"
-                  className={`seg-btn ${certificateFilter === opt.value ? "active" : ""}`}
-                  aria-pressed={certificateFilter === opt.value}
-                  onClick={() => setCertificateFilter(opt.value)}
+                  className={`seg-btn ${filters.certificate === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.certificate === opt.value}
+                  onClick={() => update({ certificate: opt.value })}
                 >
                   {opt.label}
                 </button>
@@ -341,37 +332,34 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
                 <button
                   key={opt.value}
                   type="button"
-                  className={`seg-btn ${dateField === opt.value ? "active" : ""}`}
-                  aria-pressed={dateField === opt.value}
-                  onClick={() => setDateField(opt.value)}
+                  className={`seg-btn ${filters.dateField === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.dateField === opt.value}
+                  onClick={() => update({ dateField: opt.value })}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
             <AccessDateRange
-              from={dateFrom}
-              to={dateTo}
-              allowFuture={dateField !== "registration"}
-              onChange={(from, to) => {
-                setDateFrom(from);
-                setDateTo(to);
-              }}
+              from={filters.dateFrom}
+              to={filters.dateTo}
+              allowFuture={filters.dateField !== "registration"}
+              onChange={(from, to) => update({ dateFrom: from, dateTo: to })}
             />
           </div>
         </div>
 
         {/* Meta riga: conteggio utenti */}
-        <div className="utenti-meta">
-          <span className="utenti-meta-count">
-            {filteredUsers.length === users.length
-              ? `${users.length} utenti`
-              : `${filteredUsers.length} di ${users.length} utenti`}
+        <div className="utenti-meta" ref={tableTop}>
+          <span className="utenti-meta-count" aria-live="polite">
+            {matching === total
+              ? `${numberFormat.format(total)} utenti`
+              : `${numberFormat.format(matching)} di ${numberFormat.format(total)} utenti`}
           </span>
         </div>
 
-        {/* Tabella */}
-        <div className="utenti-table-wrap">
+        {/* Tabella: mentre il server risponde resta al suo posto, attenuata */}
+        <div className={isPending ? "utenti-table-wrap is-pending" : "utenti-table-wrap"} aria-busy={isPending}>
           <div className="table-wrapper responsive-table">
             <table>
               <thead>
@@ -387,137 +375,137 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.length === 0 ? (
+                {rows.length === 0 ? (
                   <tr>
                     <td colSpan={8}>
                       <div className="empty-state">Nessun utente trovato.</div>
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.map((user) => {
-                    const missingRequired = getMissingDocumentTypes(user.role, user.documents);
-                    const missingOverall = getMissingOverallDocumentTypes(user.documents);
+                  rows.map((user) => (
+                    <tr key={user.id}>
+                      <td data-label="Nome">
+                        <div className="user-cell">
+                          <UserAvatar
+                            firstName={user.firstName}
+                            profilePhotoUrl={profilePhotoUrls[user.id]}
+                            size="sm"
+                          />
+                          <span>{`${user.firstName} ${user.lastName}`}</span>
+                        </div>
+                      </td>
 
-                    return (
-                      <tr key={user.id}>
-                        <td data-label="Nome">
-                          <div className="user-cell">
-                            <UserAvatar
-                              firstName={user.firstName}
-                              profilePhotoUrl={profilePhotoUrls[user.id]}
-                              size="sm"
-                            />
-                            <span>{`${user.firstName} ${user.lastName}`}</span>
-                          </div>
-                        </td>
+                      <td data-label="Email">{user.email}</td>
 
-                        <td data-label="Email">{user.email}</td>
+                      <td data-label="Indirizzo">
+                        {user.address ?? <span className="td-empty">—</span>}
+                      </td>
 
-                        <td data-label="Indirizzo">
-                          {user.address ?? <span className="td-empty">—</span>}
-                        </td>
+                      <td data-label="Ruolo">
+                        <span className="td-role-badge" data-role={user.role}>
+                          {roleLabel(user.role)}
+                        </span>
+                      </td>
 
-                        <td data-label="Ruolo">
-                          <span className="td-role-badge" data-role={user.role}>
-                            {roleLabel(user.role)}
-                          </span>
-                        </td>
+                      <td data-label="Istruttore">
+                        {user.instructorName ?? <span className="td-empty">—</span>}
+                      </td>
 
-                        <td data-label="Istruttore">
-                          {user.assignedInstructor
-                            ? `${user.assignedInstructor.firstName} ${user.assignedInstructor.lastName}`
-                            : <span className="td-empty">—</span>}
-                        </td>
+                      <td data-label="Abbonamento">
+                        <SubscriptionCell subscription={user.subscription} />
+                      </td>
 
-                        <td data-label="Abbonamento">
-                          {user.subscription ? (
-                            (() => {
-                              const sub = user.subscription;
-                              const endStr = new Date(sub.endsAt).toLocaleDateString("it-IT");
-                              const startStr = new Date(sub.startsAt).toLocaleDateString("it-IT");
-                              const active = isSubscriptionActive(sub);
-                              // Non ancora iniziato (startsAt nel futuro): NON è scaduto,
-                              // è programmato → altrimenti si vede "scaduto" con data futura.
-                              const notStarted =
-                                !sub.deactivatedAt && new Date(sub.startsAt) > new Date();
-                              return (
-                                <span className="td-subscription">
-                                  <span className="td-subscription-tier">{tierLabel(sub.tier)}</span>
-                                  {sub.deactivatedAt ? (
-                                    <span className="td-subscription-status deactivated">Disattivato</span>
-                                  ) : active ? (
-                                    <span className="td-subscription-date">scade {endStr}</span>
-                                  ) : notStarted ? (
-                                    <span className="td-subscription-status pending">Inizia il {startStr}</span>
-                                  ) : (
-                                    <span className="td-subscription-status expired">Scaduto il {endStr}</span>
-                                  )}
-                                </span>
-                              );
-                            })()
-                          ) : (
-                            <span className="td-empty">—</span>
-                          )}
-                        </td>
+                      <td data-label="Documenti">
+                        {user.documents === "complete" ? (
+                          <span className="status-badge ok">Completi</span>
+                        ) : user.documents === "blocking" ? (
+                          <span className="status-badge missing">Bloccante</span>
+                        ) : (
+                          <span className="status-badge warning">Incompleto</span>
+                        )}
+                      </td>
 
-                        <td data-label="Documenti">
-                          {missingOverall.length === 0 ? (
-                            <span className="status-badge ok">Completi</span>
-                          ) : user.role === UserRole.SUBSCRIBER && missingRequired.length > 0 ? (
-                            <span className="status-badge missing">Bloccante</span>
-                          ) : (
-                            <span className="status-badge warning">Incompleto</span>
-                          )}
-                        </td>
-
-                        <td data-label="Azioni" className="td-actions">
-                          <button
-                            type="button"
-                            className="button button-ghost small"
-                            onClick={() => setSelectedUser(user)}
-                            aria-label={`Modifica ${user.firstName} ${user.lastName}`}
-                          >
-                            <Pencil size={13} aria-hidden="true" />
-                            Modifica
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
+                      <td data-label="Azioni" className="td-actions">
+                        <button
+                          type="button"
+                          className="button button-ghost small"
+                          onClick={() => openDrawer(user)}
+                          aria-label={`Modifica ${user.firstName} ${user.lastName}`}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                          Modifica
+                        </button>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
           </div>
         </div>
 
-        {/* Paginazione — placeholder pronto per il futuro */}
-        <nav className="utenti-pagination" aria-label="Navigazione pagine">
+        {/* Paginazione */}
+        <nav className="utenti-pagination" aria-label="Pagine dell'elenco utenti">
           <span className="utenti-pagination-info">
-            {filteredUsers.length} {filteredUsers.length === 1 ? "risultato" : "risultati"}
+            {matching === 0
+              ? "Nessun risultato"
+              : `${numberFormat.format(firstRow)}–${numberFormat.format(lastRow)} di ${numberFormat.format(matching)}`}
           </span>
+          {pageCount > 1 ? (
+            <div className="utenti-pages">
+              <button
+                type="button"
+                className="utenti-page-btn"
+                onClick={() => goToPage(filters.page - 1)}
+                disabled={filters.page <= 1}
+                aria-label="Pagina precedente"
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              {paginationItems(filters.page, pageCount).map((item, index) =>
+                item === null ? (
+                  <span key={`gap-${index}`} className="utenti-page-gap" aria-hidden="true">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    className={item === filters.page ? "utenti-page-btn active" : "utenti-page-btn"}
+                    onClick={() => goToPage(item)}
+                    aria-label={`Pagina ${item}`}
+                    aria-current={item === filters.page ? "page" : undefined}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                className="utenti-page-btn"
+                onClick={() => goToPage(filters.page + 1)}
+                disabled={filters.page >= pageCount}
+                aria-label="Pagina successiva"
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
         </nav>
 
       </div>
 
       {/* ── Drawer modifica utente ────────────────────────────────────── */}
-      {drawerUserRef.current && (
+      {shown.current && (
         <UserEditDrawer
-          // Rimonta il drawer quando cambia iscritto: senza key l'istanza viene
-          // riusata e gli stati inizializzati da prop una volta sola (es. la lista
-          // documenti in AdminDocumentsTab) restano quelli del PRIMO utente aperto
-          // → "Apri" apriva il documento dell'iscritto precedente finché non si
-          // ricaricava la pagina.
-          key={drawerUserRef.current.id}
-          user={drawerUserRef.current}
-          opened={!!selectedUser}
-          onClose={handleCloseDrawer}
-          instructors={instructors.map((i) => ({
-            id: i.id,
-            firstName: i.firstName,
-            lastName: i.lastName,
-            email: i.email
-          }))}
-          profilePhotoUrl={drawerUserRef.current ? profilePhotoUrls[drawerUserRef.current.id] : undefined}
+          // Un'istanza per utente: cambiando iscritto il drawer riparte pulito.
+          key={shown.current.preview.id}
+          preview={shown.current.preview}
+          user={shown.current.detail}
+          opened={!!drawerUser}
+          onClose={closeDrawer}
+          instructors={instructors}
+          profilePhotoUrl={shown.current.photo}
         />
       )}
 
@@ -619,5 +607,31 @@ export function UserManagement({ users, errorMessage, profilePhotoUrls = {} }: U
         </form>
       </Modal>
     </>
+  );
+}
+
+function SubscriptionCell({ subscription }: { subscription: UserListRow["subscription"] }) {
+  if (!subscription) return <span className="td-empty">—</span>;
+
+  const endStr = new Date(subscription.endsAt).toLocaleDateString("it-IT");
+  const startStr = new Date(subscription.startsAt).toLocaleDateString("it-IT");
+  const active = isSubscriptionActive(subscription);
+  // Non ancora iniziato (startsAt nel futuro): NON è scaduto, è programmato →
+  // altrimenti si vedrebbe "scaduto" con una data futura.
+  const notStarted = !subscription.deactivatedAt && new Date(subscription.startsAt) > new Date();
+
+  return (
+    <span className="td-subscription">
+      <span className="td-subscription-tier">{tierLabel(subscription.tier)}</span>
+      {subscription.deactivatedAt ? (
+        <span className="td-subscription-status deactivated">Disattivato</span>
+      ) : active ? (
+        <span className="td-subscription-date">scade {endStr}</span>
+      ) : notStarted ? (
+        <span className="td-subscription-status pending">Inizia il {startStr}</span>
+      ) : (
+        <span className="td-subscription-status expired">Scaduto il {endStr}</span>
+      )}
+    </span>
   );
 }

@@ -1,8 +1,13 @@
 import { db, UserRole } from "@gestionale/db";
 
 import { UserManagement } from "@/components/dashboard/user-management";
-import { getProfilePhotoUrls } from "@/lib/profile-photo";
+import {
+  listInstructorOptions,
+  loadUserDetail,
+  loadUserListPage
+} from "@/lib/services/user-list-service";
 import { requireRole } from "@/lib/session";
+import { parseUserListParams } from "@/lib/user-list";
 
 export const dynamic = "force-dynamic";
 
@@ -20,67 +25,42 @@ const ERROR_MAP: Record<string, string> = {
 };
 
 type UtentiPageProps = {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+/**
+ * Utenti: ricerca, filtri, ordine e pagina arrivano dall'indirizzo e si
+ * applicano sul server; al browser va una pagina di 50 righe. `utente=<id>`
+ * apre il drawer: il dettaglio (pagamenti, rate, schede, documenti) si carica
+ * solo per quell'utente.
+ */
 export default async function UtentiPage({ searchParams }: UtentiPageProps) {
   await requireRole([UserRole.ADMIN]);
-  const params = await searchParams;
+  const raw = await searchParams;
+  const params = parseUserListParams(raw);
+  const openUserId = typeof raw.utente === "string" && raw.utente ? raw.utente : null;
+  const errorKey = typeof raw.error === "string" ? raw.error : null;
 
-  const users = await db.user.findMany({
-      include: {
-        subscription: true,
-        entryPackage: true,
-        documents: true,
-        assignedInstructor: {
-          select: { firstName: true, lastName: true }
-        },
-        payments: {
-          orderBy: { createdAt: "desc" },
-          take: 20
-        },
-        installmentPlans: {
-          // I piani annullati (duplicati/fantasma bonificati) non devono sporcare
-          // il pannello admin: mostriamo solo quelli reali.
-          where: { status: { not: "CANCELED" } },
-          include: {
-            installments: {
-              orderBy: { sequenceNumber: "asc" }
-            }
-          },
-          orderBy: { createdAt: "desc" }
-        },
-        // Schede assegnate: la reception le stampa dal drawer (tab "Schede").
-        workoutAssignmentsReceived: {
-          orderBy: { assignedAt: "desc" },
-          select: {
-            assignedAt: true,
-            template: {
-              select: {
-                id: true,
-                name: true,
-                daysPerWeek: true,
-                createdBy: { select: { firstName: true, lastName: true } }
-              }
-            }
-          }
-        }
-      },
-      orderBy: [{ role: "asc" }, { lastName: "asc" }]
-    });
-
-  // Batch fetch profile photos for all users
-  const photoUrlMap = await getProfilePhotoUrls(users.map((u) => u.id));
-
-  const errorMessage = params.error && ERROR_MAP[params.error]
-    ? ERROR_MAP[params.error]
-    : null;
+  const [list, instructors, detail] = await Promise.all([
+    loadUserListPage(db, params),
+    listInstructorOptions(db),
+    openUserId ? loadUserDetail(db, openUserId) : null
+  ]);
 
   return (
     <UserManagement
-      users={users}
-      errorMessage={errorMessage}
-      profilePhotoUrls={Object.fromEntries(photoUrlMap)}
+      rows={list.rows}
+      total={list.total}
+      matching={list.matching}
+      pageCount={list.pageCount}
+      // La pagina effettiva: se i filtri hanno accorciato l'elenco, l'ultima valida.
+      params={{ ...params, page: list.page }}
+      instructors={instructors}
+      openUserId={openUserId}
+      openUser={detail?.user ?? null}
+      openUserPhotoUrl={detail?.profilePhotoUrl ?? null}
+      errorMessage={errorKey ? (ERROR_MAP[errorKey] ?? null) : null}
+      profilePhotoUrls={list.photoUrls}
     />
   );
 }

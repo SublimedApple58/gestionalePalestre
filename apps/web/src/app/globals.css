@@ -3415,13 +3415,23 @@ tbody tr:hover td:first-child {
   .utenti-filters {
     gap: 12px;
   }
+  /* Etichetta sopra, comando a tutta larghezza: affiancati uscivano dallo
+     schermo (cinque voci non stanno accanto all'etichetta in 358 px). */
   .utenti-filter-group {
     width: 100%;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
   }
   .seg {
     flex: 1;
     justify-content: stretch;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg::-webkit-scrollbar {
+    display: none;
   }
   .seg-btn {
     flex: 1;
@@ -3456,6 +3466,123 @@ tbody tr:hover td:first-child {
 .utenti-pagination-info {
   font-size: 0.8125rem;
   color: var(--text-muted);
+}
+
+/* Pagine numerate */
+.utenti-pagination {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.utenti-pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.utenti-page-btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.utenti-page-btn:hover:not(:disabled):not(.active) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.utenti-page-btn:focus-visible {
+  outline: 2px solid rgba(223, 37, 49, 0.7);
+  outline-offset: 2px;
+}
+
+.utenti-page-btn.active {
+  background: rgba(223, 37, 49, 0.16);
+  border-color: var(--border-soft);
+  color: var(--text);
+  cursor: default;
+}
+
+.utenti-page-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.utenti-page-gap {
+  min-width: 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* Mentre il server cerca o cambia pagina la tabella resta dov'è, attenuata:
+   niente salti, e si capisce che sta arrivando altro. */
+.utenti-table-wrap {
+  transition: opacity 160ms ease;
+}
+
+.utenti-table-wrap.is-pending {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .utenti-pagination {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Nove caselle (frecce comprese) devono stare in 358 px senza sforare. */
+  .utenti-pages {
+    gap: 2px;
+  }
+
+  .utenti-page-btn {
+    min-width: 34px;
+    height: 40px;
+    padding: 0 6px;
+  }
+
+  .utenti-page-gap {
+    min-width: 14px;
+  }
+}
+
+/* Drawer utente mentre arriva il dettaglio */
+.user-drawer-skeleton {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.user-drawer-skeleton-tabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 46px;
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.user-drawer-skeleton-body {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
 }
 
 /* Error banner inside utenti page */
