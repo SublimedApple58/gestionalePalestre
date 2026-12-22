@@ -33,6 +33,12 @@ function exercisePhotoPatterns(): NonNullable<NonNullable<NextConfig["images"]>[
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@gestionale/db"],
+  // Chromium per il PDF della scheda: non va impacchettato, e il suo binario
+  // compresso deve finire nella funzione che lo usa.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  outputFileTracingIncludes: {
+    "/api/schede/[id]/pdf": ["./node_modules/@sparticuz/chromium/bin/**"]
+  },
   images: {
     remotePatterns: exercisePhotoPatterns()
   }

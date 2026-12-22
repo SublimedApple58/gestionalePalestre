@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Printer, X } from "lucide-react";
+import { FileDown, Printer, X } from "lucide-react";
 
 /** Impaginazione degli esercizi: due colonne (meno fogli) o una colonna. */
 type SheetLayout = "due" | "una";
@@ -34,8 +34,18 @@ async function waitForSheetImages(timeoutMs: number): Promise<void> {
  * sparisce, vedi stampa.css) + scelta dell'impaginazione. Il foglio vero è
  * `children` (componente server `SchedaPrintSheet`).
  */
-export function SchedaPrintFrame({ children }: { children: ReactNode }) {
-  const [layout, setLayout] = useState<SheetLayout>("due");
+type SchedaPrintFrameProps = {
+  children: ReactNode;
+  initialLayout?: SheetLayout;
+  /** Indirizzo del PDF fatto dal server (stesso foglio), senza `layout`. */
+  pdfHref?: string;
+};
+
+export function SchedaPrintFrame({ children, initialLayout = "due", pdfHref }: SchedaPrintFrameProps) {
+  const [layout, setLayout] = useState<SheetLayout>(initialLayout);
+  const pdfUrl = pdfHref
+    ? `${pdfHref}${pdfHref.includes("?") ? "&" : "?"}layout=${layout}`
+    : null;
   const [preparing, setPreparing] = useState(false);
 
   async function handlePrint() {
@@ -85,6 +95,18 @@ export function SchedaPrintFrame({ children }: { children: ReactNode }) {
             <X size={18} aria-hidden="true" />
             <span className="stampa-btn-label">Chiudi</span>
           </button>
+          {pdfUrl ? (
+            <a
+              className="stampa-btn stampa-btn--ghost stampa-btn--pdf"
+              href={pdfUrl}
+              target="_blank"
+              rel="noopener"
+              aria-label="Apri il PDF"
+            >
+              <FileDown size={18} aria-hidden="true" />
+              <span className="stampa-btn-label">PDF</span>
+            </a>
+          ) : null}
           <button
             type="button"
             className="stampa-btn stampa-btn--primary"
