@@ -11,8 +11,9 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/mobile/workouts/templates/[id]/print-link[?utente=<id>]
  *
- * Link temporaneo (10 minuti) al PDF della scheda, da scaricare o aprire
- * senza altre credenziali. 200: { pdfUrl, expiresInSeconds }.
+ * Link temporanei (10 minuti) per stampare la scheda senza altre credenziali:
+ * il PDF pronto e la pagina di stampa del web.
+ * 200: { pdfUrl, pageUrl, expiresInSeconds }.
  * Permessi: authorizeSchedaPrint (iscritto: la sua copia; staff: copia senza
  * nome, o quella dell'iscritto indicato). 404 negli altri casi.
  */
@@ -27,8 +28,15 @@ export const GET = withMobileAuth<{ id: string }>(async (request, { params, user
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
+  const token = await signPrintToken(target, PRINT_LINK_TTL_SECONDS);
   const pdfUrl = new URL(`/api/schede/${params.id}/pdf`, request.nextUrl.origin);
-  pdfUrl.searchParams.set("t", await signPrintToken(target, PRINT_LINK_TTL_SECONDS));
+  pdfUrl.searchParams.set("t", token);
+  const pageUrl = new URL(`/schede/${params.id}/stampa`, request.nextUrl.origin);
+  pageUrl.searchParams.set("t", token);
 
-  return NextResponse.json({ pdfUrl: pdfUrl.toString(), expiresInSeconds: PRINT_LINK_TTL_SECONDS });
+  return NextResponse.json({
+    pdfUrl: pdfUrl.toString(),
+    pageUrl: pageUrl.toString(),
+    expiresInSeconds: PRINT_LINK_TTL_SECONDS
+  });
 });
