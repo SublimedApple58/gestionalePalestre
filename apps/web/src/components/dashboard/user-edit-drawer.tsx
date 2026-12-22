@@ -47,6 +47,7 @@ import {
 } from "@/lib/subscription";
 import { CustomCalendar } from "@/components/ui/custom-calendar";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { Sk, SkPanel, SkStatus } from "@/components/skeletons/sk";
 
 const { Text } = Typography;
 
@@ -93,12 +94,25 @@ export type DrawerUserRow = {
   }[];
 };
 
+/** Quanto basta per l'intestazione del drawer mentre il dettaglio arriva. */
+export type DrawerUserPreview = Pick<DrawerUserRow, "id" | "firstName" | "lastName" | "email" | "role">;
+
 type UserEditDrawerProps = {
-  user: DrawerUserRow;
+  /** Intestazione: disponibile subito, dalla riga della tabella. */
+  preview: DrawerUserPreview;
+  /** Dettaglio completo; `null` finché il server non l'ha mandato. */
+  user: DrawerUserRow | null;
   opened: boolean;
   onClose: () => void;
   instructors: { id: string; firstName: string; lastName: string; email: string }[];
   profilePhotoUrl?: string;
+};
+
+type UserDrawerBodyProps = {
+  user: DrawerUserRow;
+  opened: boolean;
+  onClose: () => void;
+  instructors: UserEditDrawerProps["instructors"];
 };
 
 const ROLE_OPTIONS = [
@@ -245,7 +259,7 @@ function AssociationSection({ user }: { user: DrawerUserRow }) {
   );
 }
 
-export function UserEditDrawer({ user, opened, onClose, instructors, profilePhotoUrl }: UserEditDrawerProps) {
+function UserDrawerBody({ user, opened, onClose, instructors }: UserDrawerBodyProps) {
   const { addToast } = useToast();
   const [deleteConfirm, setDeleteConfirm] = useState(false);
 
@@ -302,26 +316,6 @@ export function UserEditDrawer({ user, opened, onClose, instructors, profilePhot
     label: `${i.firstName} ${i.lastName}`,
     details: i.email
   }));
-
-  const drawerTitle = (
-    <Flex gap={10} align="center" style={{ minWidth: 0, overflow: "hidden" }}>
-      <UserAvatar
-        firstName={user.firstName}
-        profilePhotoUrl={profilePhotoUrl}
-        size="md"
-        style={{ width: 36, height: 36, fontSize: 15, flexShrink: 0 }}
-      />
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <Text strong style={{ lineHeight: 1.3, color: "white", display: "block", fontSize: 14 }} ellipsis>
-          {user.firstName} {user.lastName}
-        </Text>
-        <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, display: "block" }} ellipsis>{user.email}</Text>
-      </div>
-      <Tag color={ROLE_TAG_COLOR[user.role]} style={{ flexShrink: 0 }}>
-        {roleLabel(user.role)}
-      </Tag>
-    </Flex>
-  );
 
   const tabItems = [
     {
@@ -712,39 +706,7 @@ export function UserEditDrawer({ user, opened, onClose, instructors, profilePhot
   ];
 
   return (
-    <Drawer
-      open={opened}
-      onClose={onClose}
-      placement="right"
-      title={drawerTitle}
-      width={640}
-      className="dark-drawer"
-      styles={{
-        wrapper: {
-          boxShadow: "-4px 0 24px rgba(0,0,0,0.5)"
-        },
-        content: {
-          background:
-            "radial-gradient(ellipse at 100% 0%, rgba(223,37,49,0.1), transparent 50%), linear-gradient(180deg,rgba(18,18,26,0.99) 0%,rgba(10,10,16,1) 100%)",
-          borderLeft: "1px solid rgba(223,37,49,0.22)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden"
-        },
-        header: {
-          background: "transparent",
-          borderBottom: "1px solid rgba(255,255,255,0.07)",
-          padding: "16px 20px"
-        },
-        body: {
-          padding: 0,
-          flex: 1,
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column"
-        }
-      }}
-    >
+    <>
       <div className="user-drawer-summary">
         {user.subscription ? (
           isSubscriptionActive(user.subscription) ? (
@@ -805,6 +767,109 @@ export function UserEditDrawer({ user, opened, onClose, instructors, profilePhot
           </Button>
         )}
       </div>
+    </>
+  );
+}
+
+/**
+ * Drawer di modifica utente. Si apre subito con l'intestazione presa dalla
+ * riga della tabella; il corpo (abbonamento, pagamenti, documenti, schede)
+ * compare quando arriva il dettaglio di quell'utente.
+ */
+export function UserEditDrawer({ preview, user, opened, onClose, instructors, profilePhotoUrl }: UserEditDrawerProps) {
+  const head = user ?? preview;
+
+  const drawerTitle = (
+    <Flex gap={10} align="center" style={{ minWidth: 0, overflow: "hidden" }}>
+      <UserAvatar
+        firstName={head.firstName}
+        profilePhotoUrl={profilePhotoUrl}
+        size="md"
+        style={{ width: 36, height: 36, fontSize: 15, flexShrink: 0 }}
+      />
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <Text strong style={{ lineHeight: 1.3, color: "white", display: "block", fontSize: 14 }} ellipsis>
+          {head.firstName} {head.lastName}
+        </Text>
+        <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, display: "block" }} ellipsis>{head.email}</Text>
+      </div>
+      <Tag color={ROLE_TAG_COLOR[head.role]} style={{ flexShrink: 0 }}>
+        {roleLabel(head.role)}
+      </Tag>
+    </Flex>
+  );
+
+  return (
+    <Drawer
+      open={opened}
+      onClose={onClose}
+      placement="right"
+      title={drawerTitle}
+      width={640}
+      className="dark-drawer"
+      styles={{
+        wrapper: {
+          boxShadow: "-4px 0 24px rgba(0,0,0,0.5)"
+        },
+        content: {
+          background:
+            "radial-gradient(ellipse at 100% 0%, rgba(223,37,49,0.1), transparent 50%), linear-gradient(180deg,rgba(18,18,26,0.99) 0%,rgba(10,10,16,1) 100%)",
+          borderLeft: "1px solid rgba(223,37,49,0.22)",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden"
+        },
+        header: {
+          background: "transparent",
+          borderBottom: "1px solid rgba(255,255,255,0.07)",
+          padding: "16px 20px"
+        },
+        body: {
+          padding: 0,
+          flex: 1,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column"
+        }
+      }}
+    >
+      {user ? (
+        <UserDrawerBody
+          // Rimonta il corpo quando arriva (o cambia) l'utente: gli stati
+          // inizializzati dai suoi dati partono da quelli giusti.
+          key={user.id}
+          user={user}
+          opened={opened}
+          onClose={onClose}
+          instructors={instructors}
+        />
+      ) : (
+        <UserDrawerSkeleton />
+      )}
     </Drawer>
+  );
+}
+
+/** Corpo del drawer mentre il dettaglio arriva: riepilogo, tab, due sezioni. */
+function UserDrawerSkeleton() {
+  return (
+    <div className="user-drawer-skeleton sk-page" aria-busy="true">
+      <SkStatus />
+      <div className="user-drawer-summary">
+        <Sk w={132} h={22} r={6} />
+        <Sk w={96} h={22} r={6} />
+        <Sk w={104} h={14} />
+      </div>
+      <div className="user-drawer-skeleton-tabs">
+        {[58, 86, 76, 78, 50, 54, 82].map((w, i) => (
+          <Sk key={i} w={w} h={14} />
+        ))}
+      </div>
+      <div className="user-drawer-skeleton-body">
+        <SkPanel h={150} />
+        <SkPanel h={190} />
+        <SkPanel h={120} />
+      </div>
+    </div>
   );
 }

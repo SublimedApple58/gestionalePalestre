@@ -33,6 +33,17 @@ function exercisePhotoPatterns(): NonNullable<NonNullable<NextConfig["images"]>[
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@gestionale/db"],
+  // Chromium per il PDF della scheda: non va impacchettato, e il suo binario
+  // compresso deve finire nella funzione che lo usa.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // Con pnpm il pacchetto vero sta nello store alla radice del monorepo: il
+  // collegamento in apps/web/node_modules da solo non basta al tracciamento.
+  outputFileTracingIncludes: {
+    // La chiave è un glob: "[id]" verrebbe letto come classe di caratteri.
+    "/api/schede/*/pdf": [
+      "../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**"
+    ]
+  },
   images: {
     remotePatterns: exercisePhotoPatterns()
   }

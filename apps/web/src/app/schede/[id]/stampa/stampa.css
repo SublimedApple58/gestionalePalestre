@@ -136,6 +136,10 @@
   color: #f5f5f7;
 }
 
+a.stampa-btn {
+  text-decoration: none;
+}
+
 .stampa-btn--ghost:hover {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.5);
@@ -199,7 +203,7 @@
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .stampa-name {
@@ -554,39 +558,235 @@
   font-size: 12pt;
 }
 
-/* ── Schermi stretti (anteprima dal telefono) ──────────────────────────────── */
+/* ── Schermi stretti (telefono) ──────────────────────────────────────────────
+   A schermo il foglio diventa un'anteprima comoda da leggere; su carta resta
+   l'A4 vero (le regole di stampa sotto non dipendono dalla larghezza).
+   La barra si divide in due: in alto «Chiudi» e l'impaginazione, in basso —
+   a portata di pollice — il tasto «Stampa» a tutta larghezza. */
 
 @media screen and (max-width: 720px) {
   .stampa-desk {
-    padding: 0 0 32px;
+    padding: 0 0 calc(92px + env(safe-area-inset-bottom));
+    background: #fff;
   }
 
   .stampa-toolbar {
-    margin: 0 0 16px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    margin: 0;
+    padding: 10px 12px;
+    padding-top: calc(10px + env(safe-area-inset-top));
   }
 
-  .stampa-toolbar-label {
+  .stampa-toolbar-label,
+  .stampa-seg-hint,
+  .stampa-btn--close .stampa-btn-label {
     display: none;
   }
 
-  .stampa-toolbar-actions {
-    width: 100%;
+  /* I due formati si dividono lo spazio accanto a «Chiudi». */
+  .stampa-toolbar-format {
+    order: 2;
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
-  .stampa-btn {
+  .stampa-seg {
     flex: 1;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 15px;
+  }
+
+  /* «Chiudi» a sinistra dei formati, «PDF» a destra: le azioni si sciolgono
+     nella barra (il tasto «Stampa» è fisso in basso). */
+  .stampa-toolbar-actions {
+    display: contents;
+  }
+
+  .stampa-btn--close {
+    order: 1;
+  }
+
+  .stampa-btn--pdf {
+    order: 3;
+  }
+
+  .stampa-btn--close {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
     justify-content: center;
   }
 
+  .stampa-btn--pdf {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  /* «Stampa»: fisso in basso, grande, impossibile da non vedere. */
+  .stampa-btn--primary {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 11;
+    min-height: 56px;
+    font-size: 18px;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 6px rgba(255, 255, 255, 0.92),
+      0 10px 28px rgba(0, 0, 0, 0.28);
+  }
+
   .stampa-sheet {
+    width: auto;
     min-height: 0;
-    padding: 6mm 5mm;
+    padding: 20px 16px 8px;
     box-shadow: none;
+    font-size: 16px;
+  }
+
+  .stampa-head {
+    gap: 14px;
+    padding: 0 0 18px;
+  }
+
+  .stampa-logo {
+    width: 64px;
+  }
+
+  .stampa-head-text {
+    padding: 2px 0 2px 14px;
+  }
+
+  .stampa-kicker {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+  }
+
+  .stampa-member {
+    margin-top: 6px;
+    font-size: 26px;
+  }
+
+  .stampa-name {
+    margin-top: 6px;
+    font-size: 16px;
+  }
+
+  .stampa-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 14px 0;
+  }
+
+  .stampa-facts dt {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+  }
+
+  .stampa-facts dd {
+    margin-top: 2px;
+    font-size: 15px;
+    white-space: normal;
+  }
+
+  .stampa-desc {
+    margin-top: 16px;
+    font-size: 16px;
+  }
+
+  .stampa-day {
+    margin-top: 28px;
+  }
+
+  .stampa-day-head {
+    gap: 12px;
+    padding: 12px 0 14px;
+  }
+
+  .stampa-day-title {
+    gap: 2px 12px;
+    font-size: 24px;
+  }
+
+  .stampa-day-kicker,
+  .stampa-day-count {
+    font-size: 11px;
+    letter-spacing: 0.14em;
   }
 
   /* A schermo stretto sempre una colonna; su carta vale la scelta fatta. */
   [data-layout="due"] .stampa-exercises {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stampa-ex,
+  [data-layout="due"] .stampa-ex {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px 0;
+  }
+
+  .stampa-ex.stampa-ex--no-photo,
+  [data-layout="due"] .stampa-ex.stampa-ex--no-photo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stampa-ex-photo {
+    border-radius: 10px;
+  }
+
+  .stampa-ex-name,
+  [data-layout="due"] .stampa-ex-name {
+    gap: 4px;
+    font-size: 19px;
+  }
+
+  .stampa-ex-num {
+    font-size: 13px;
+  }
+
+  /* Tabella delle serie: colonne strette quanto basta, niente larghezze da A4. */
+  .stampa-sets {
+    margin-top: 10px;
+  }
+
+  .stampa-sets th,
+  .stampa-sets td {
+    padding: 4px 14px 6px 0;
+  }
+
+  .stampa-sets th {
+    padding-top: 8px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+
+  .stampa-sets th:nth-child(n) {
+    width: auto;
+  }
+
+  .stampa-sets-big {
+    font-size: 24px;
+  }
+
+  .stampa-sets td.stampa-sets-rest {
+    font-size: 16px;
+  }
+
+  .stampa-sets td.stampa-sets-note,
+  .stampa-ex-note,
+  [data-layout="due"] .stampa-ex-note {
+    font-size: 15px;
+  }
+
+  .stampa-ex-note {
+    margin-top: 10px;
+    padding-left: 10px;
   }
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { BarChart3, ClipboardList, CreditCard, Dumbbell, LayoutDashboard, LogOut, User, Users } from "lucide-react";
 import { Layout, Menu, Button, Drawer, Typography } from "antd";
 import { MenuOutlined } from "@ant-design/icons";
@@ -10,14 +11,19 @@ import { type UserRole } from "@gestionale/db";
 import { logoutAction } from "@/app/actions/auth-actions";
 import { PolicyGate } from "@/components/policies/policy-gate";
 import { SddMandateGate } from "@/components/sdd/sdd-mandate-gate";
-import { type AppNavHref, getAppNavigationItems } from "@/lib/navigation";
+import { ShellRoleProvider } from "@/components/layout/shell-user";
+import { type AppNavHref, getAppNavigationItems, navHrefForPathname } from "@/lib/navigation";
 
 const { Sider, Header, Content, Footer } = Layout;
 const { Text } = Typography;
 
 type AuthenticatedShellProps = {
   children: React.ReactNode;
-  currentPath: AppNavHref;
+  /**
+   * Voce attiva. Di norma si ricava dall'indirizzo (la shell vive nel layout e
+   * resta montata tra una sezione e l'altra); il prop serve solo a forzarla.
+   */
+  currentPath?: AppNavHref;
   /** Contatore mostrato come badge sulla voce Dashboard (es. certificati da controllare). */
   dashboardBadge?: number;
   user: {
@@ -46,13 +52,53 @@ const BOTTOM_NAV_ICONS: Record<string, React.ReactNode> = {
   "/profilo": <User size={22} />
 };
 
+/**
+ * Al cambio di sezione la pagina nuova parte dall'alto. Con la cornice in un
+ * layout comune Next non lo fa sempre: se la pagina di prima era scorsa in
+ * basso, quella nuova restava alla stessa altezza. Con indietro/avanti del
+ * browser invece si lascia la posizione che il browser ripristina.
+ */
+function useScrollTopOnSectionChange(pathname: string) {
+  const previous = useRef(pathname);
+  const fromHistory = useRef(false);
+
+  useEffect(() => {
+    const onPopState = () => {
+      fromHistory.current = true;
+    };
+    // Un clic apre sempre una navigazione nuova, mai una «di cronologia».
+    const onClick = () => {
+      fromHistory.current = false;
+    };
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("click", onClick, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    if (fromHistory.current) {
+      fromHistory.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+  }, [pathname]);
+}
+
 export function AuthenticatedShell({
   children,
-  currentPath,
+  currentPath: forcedPath,
   dashboardBadge = 0,
   user
 }: AuthenticatedShellProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const pathname = usePathname();
+  useScrollTopOnSectionChange(pathname);
+  const currentPath = forcedPath ?? navHrefForPathname(pathname);
   const navItems = getAppNavigationItems(currentPath, user.role);
 
   const badgeFor = (href: string): number => (href === "/dashboard" ? dashboardBadge : 0);
@@ -205,12 +251,12 @@ export function AuthenticatedShell({
       {/* ── Main content ─────────────────────────────────── */}
       <Layout className="app-content-layout">
         <Content style={{ minHeight: "100vh" }}>
-          {children}
+          <ShellRoleProvider value={user.role}>{children}</ShellRoleProvider>
         </Content>
       </Layout>
 
       {/* ── Mobile bottom nav ────────────────────────────── */}
-      <Footer className="app-bottom-nav">
+      <Footer className={navItems.length >= 6 ? "app-bottom-nav app-bottom-nav--dense" : "app-bottom-nav"}>
         <nav
           style={{
             display: "flex",

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Printer, X } from "lucide-react";
+import { FileDown, Printer, X } from "lucide-react";
 
 /** Impaginazione degli esercizi: due colonne (meno fogli) o una colonna. */
 type SheetLayout = "due" | "una";
 
-const LAYOUT_OPTIONS: { value: SheetLayout; label: string }[] = [
-  { value: "due", label: "2 colonne · meno fogli" },
+/** `hint` si vede solo dove c'è spazio (non sul telefono). */
+const LAYOUT_OPTIONS: { value: SheetLayout; label: string; hint?: string }[] = [
+  { value: "due", label: "2 colonne", hint: "meno fogli" },
   { value: "una", label: "1 colonna" }
 ];
 
@@ -33,8 +34,18 @@ async function waitForSheetImages(timeoutMs: number): Promise<void> {
  * sparisce, vedi stampa.css) + scelta dell'impaginazione. Il foglio vero è
  * `children` (componente server `SchedaPrintSheet`).
  */
-export function SchedaPrintFrame({ children }: { children: ReactNode }) {
-  const [layout, setLayout] = useState<SheetLayout>("due");
+type SchedaPrintFrameProps = {
+  children: ReactNode;
+  initialLayout?: SheetLayout;
+  /** Indirizzo del PDF fatto dal server (stesso foglio), senza `layout`. */
+  pdfHref?: string;
+};
+
+export function SchedaPrintFrame({ children, initialLayout = "due", pdfHref }: SchedaPrintFrameProps) {
+  const [layout, setLayout] = useState<SheetLayout>(initialLayout);
+  const pdfUrl = pdfHref
+    ? `${pdfHref}${pdfHref.includes("?") ? "&" : "?"}layout=${layout}`
+    : null;
   const [preparing, setPreparing] = useState(false);
 
   async function handlePrint() {
@@ -70,14 +81,32 @@ export function SchedaPrintFrame({ children }: { children: ReactNode }) {
               onClick={() => setLayout(option.value)}
             >
               {option.label}
+              {option.hint ? <span className="stampa-seg-hint"> · {option.hint}</span> : null}
             </button>
           ))}
         </div>
         <div className="stampa-toolbar-actions">
-          <button type="button" className="stampa-btn stampa-btn--ghost" onClick={handleClose}>
+          <button
+            type="button"
+            className="stampa-btn stampa-btn--ghost stampa-btn--close"
+            onClick={handleClose}
+            aria-label="Chiudi"
+          >
             <X size={18} aria-hidden="true" />
-            Chiudi
+            <span className="stampa-btn-label">Chiudi</span>
           </button>
+          {pdfUrl ? (
+            <a
+              className="stampa-btn stampa-btn--ghost stampa-btn--pdf"
+              href={pdfUrl}
+              target="_blank"
+              rel="noopener"
+              aria-label="Apri il PDF"
+            >
+              <FileDown size={18} aria-hidden="true" />
+              <span className="stampa-btn-label">PDF</span>
+            </a>
+          ) : null}
           <button
             type="button"
             className="stampa-btn stampa-btn--primary"

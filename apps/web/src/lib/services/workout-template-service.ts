@@ -559,7 +559,29 @@ export async function getTemplateDetail(
   templateId: string,
   requesterId: string,
   /** Firma delle foto diversa dal default (TTL 24h, firmate "adesso"). */
-  photoSigning?: { signingDate: Date; expiresInSeconds: number }
+  photoSigning?: PhotoSigning
+): Promise<WorkoutTemplateDetail> {
+  const detail = await loadTemplateDetail(prisma, templateId, photoSigning);
+
+  const isCreator = detail.createdBy.id === requesterId;
+  const isAssignee = detail.assigneeIds.includes(requesterId);
+  if (!isCreator && !isAssignee) {
+    throw new DomainError("FORBIDDEN", "Non hai accesso a questa scheda.");
+  }
+
+  return detail;
+}
+
+type PhotoSigning = { signingDate: Date; expiresInSeconds: number };
+
+/**
+ * Dettaglio di una scheda SENZA controllo accessi: chi chiama deve averlo già
+ * fatto (vedi getTemplateDetail, getTemplateDetailForViewer, authorizeSchedaPrint).
+ */
+async function loadTemplateDetail(
+  prisma: PrismaClient,
+  templateId: string,
+  photoSigning?: PhotoSigning
 ): Promise<WorkoutTemplateDetail> {
   const t = await prisma.workoutTemplate.findUnique({
     where: { id: templateId },
@@ -612,12 +634,6 @@ export async function getTemplateDetail(
 
   if (!t) {
     throw new DomainError("NOT_FOUND", "Scheda non trovata.");
-  }
-
-  const isCreator = t.createdById === requesterId;
-  const isAssignee = t.assignments.some((a) => a.userId === requesterId);
-  if (!isCreator && !isAssignee) {
-    throw new DomainError("FORBIDDEN", "Non hai accesso a questa scheda.");
   }
 
   // Presign delle foto una sola volta per exerciseId (stesso esercizio → stessa
@@ -679,33 +695,177 @@ export async function getTemplateDetail(
   };
 }
 
+/* ─── Chi può vedere e stampare una scheda ───────────────────────────── */
+
+export type SchedaViewer = { id: string; role: UserRole };
+
 /**
- * Scheda pronta per la stampa cartacea (vista `/schede/[id]/stampa`): il
- * dettaglio + l'iscritto a cui è intestata + la data di assegnazione.
- * La scheda deve essere ASSEGNATA a `memberId`, altrimenti NOT_FOUND: così la
- * reception (admin) può stampare solo schede realmente assegnate all'iscritto
- * e l'iscritto solo le proprie.
+ * Filtro Prisma sulle schede che `viewer` può vedere:
+ * - admin: tutte;
+ * - istruttore: quelle create da lui, assegnate a lui o a un suo allievo;
+ * - iscritto: quelle assegnate a lui.
  */
-export type PrintableScheda = {
-  detail: WorkoutTemplateDetail;
-  member: { id: string; firstName: string; lastName: string };
-  assignedAt: string;
+function visibleTemplatesWhere(viewer: SchedaViewer) {
+  if (viewer.role === UserRole.ADMIN) {
+    return {};
+  }
+  if (viewer.role === UserRole.INSTRUCTOR) {
+    return {
+      OR: [
+        { createdById: viewer.id },
+        { assignments: { some: { userId: viewer.id } } },
+        { assignments: { some: { user: { assignedInstructorId: viewer.id } } } }
+      ]
+    };
+  }
+  return { assignments: { some: { userId: viewer.id } } };
+}
+
+export type StaffSchedaSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+  daysPerWeek: number;
+  updatedAt: string;
+  createdBy: { firstName: string; lastName: string };
+  assigneeCount: number;
 };
 
-export async function getPrintableScheda(
+/**
+ * Elenco schede per lo staff (sezione «Schede» del gestionale web). Query
+ * leggera: gli assegnatari sono solo contati, non caricati.
+ */
+export async function listTemplatesForStaff(
   prisma: PrismaClient,
-  templateId: string,
-  memberId: string
-): Promise<PrintableScheda> {
-  const assignment = await prisma.workoutAssignment.findUnique({
-    where: { templateId_userId: { templateId, userId: memberId } },
+  viewer: SchedaViewer
+): Promise<StaffSchedaSummary[]> {
+  const rows = await prisma.workoutTemplate.findMany({
+    where: visibleTemplatesWhere(viewer),
+    orderBy: { updatedAt: "desc" },
     select: {
-      assignedAt: true,
-      user: { select: { id: true, firstName: true, lastName: true } }
+      id: true,
+      name: true,
+      description: true,
+      daysPerWeek: true,
+      updatedAt: true,
+      createdBy: { select: { firstName: true, lastName: true } },
+      _count: { select: { assignments: true } }
     }
   });
 
-  if (!assignment) {
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    daysPerWeek: r.daysPerWeek,
+    updatedAt: r.updatedAt.toISOString(),
+    createdBy: r.createdBy,
+    assigneeCount: r._count.assignments
+  }));
+}
+
+/** Dettaglio scheda per chi la può vedere (vedi visibleTemplatesWhere), altrimenti NOT_FOUND. */
+export async function getTemplateDetailForViewer(
+  prisma: PrismaClient,
+  templateId: string,
+  viewer: SchedaViewer,
+  photoSigning?: PhotoSigning
+): Promise<WorkoutTemplateDetail> {
+  const visible = await prisma.workoutTemplate.findFirst({
+    where: { id: templateId, ...visibleTemplatesWhere(viewer) },
+    select: { id: true }
+  });
+  if (!visible) {
+    throw new DomainError("NOT_FOUND", "Scheda non trovata.");
+  }
+  return loadTemplateDetail(prisma, templateId, photoSigning);
+}
+
+/* ─── Stampa ─────────────────────────────────────────────────────────── */
+
+/**
+ * Cosa si stampa: la scheda e, se è una copia personale, l'iscritto a cui è
+ * intestata. `memberId: null` = copia senza nome (lo staff che stampa dalla
+ * scheda, che può essere assegnata a tanti iscritti).
+ */
+export type SchedaPrintTarget = { templateId: string; memberId: string | null };
+
+/**
+ * Decide se `viewer` può stampare la scheda e in che forma:
+ * - iscritto: sempre e solo la sua copia personale (`memberId` ignorato);
+ * - admin: qualsiasi scheda; con `memberId` la copia di quell'iscritto;
+ * - istruttore: le schede che vede; la copia personale solo per i suoi
+ *   allievi o per le schede create da lui.
+ * La copia personale esiste solo se la scheda è ASSEGNATA a quell'iscritto.
+ * Ogni caso non ammesso → NOT_FOUND (non si rivela se la scheda esiste).
+ */
+export async function authorizeSchedaPrint(
+  prisma: PrismaClient,
+  input: { templateId: string; viewer: SchedaViewer; memberId?: string | null }
+): Promise<SchedaPrintTarget> {
+  const { templateId, viewer } = input;
+  const memberId =
+    viewer.role === UserRole.SUBSCRIBER ? viewer.id : (input.memberId ?? null);
+
+  const template = await prisma.workoutTemplate.findFirst({
+    where: { id: templateId, ...visibleTemplatesWhere(viewer) },
+    select: { createdById: true }
+  });
+  if (!template) {
+    throw new DomainError("NOT_FOUND", "Scheda non trovata.");
+  }
+
+  if (memberId) {
+    const assignment = await prisma.workoutAssignment.findUnique({
+      where: { templateId_userId: { templateId, userId: memberId } },
+      select: { user: { select: { assignedInstructorId: true } } }
+    });
+    if (!assignment) {
+      throw new DomainError("NOT_FOUND", "Scheda non assegnata a questo iscritto.");
+    }
+    if (
+      viewer.role === UserRole.INSTRUCTOR &&
+      memberId !== viewer.id &&
+      template.createdById !== viewer.id &&
+      assignment.user.assignedInstructorId !== viewer.id
+    ) {
+      throw new DomainError("NOT_FOUND", "Scheda non trovata.");
+    }
+  }
+
+  return { templateId, memberId };
+}
+
+/**
+ * Scheda pronta per la stampa cartacea (vista `/schede/[id]/stampa`): il
+ * dettaglio e, per la copia personale, l'iscritto e la data di assegnazione.
+ */
+export type PrintableScheda = {
+  detail: WorkoutTemplateDetail;
+  /** `null` = copia senza nome. */
+  member: { id: string; firstName: string; lastName: string } | null;
+  assignedAt: string | null;
+};
+
+/**
+ * Carica la scheda da stampare. NON controlla chi la chiede: `target` deve
+ * arrivare da authorizeSchedaPrint (o da un link di stampa firmato).
+ */
+export async function loadPrintableScheda(
+  prisma: PrismaClient,
+  target: SchedaPrintTarget
+): Promise<PrintableScheda> {
+  const assignment = target.memberId
+    ? await prisma.workoutAssignment.findUnique({
+        where: { templateId_userId: { templateId: target.templateId, userId: target.memberId } },
+        select: {
+          assignedAt: true,
+          user: { select: { id: true, firstName: true, lastName: true } }
+        }
+      })
+    : null;
+
+  if (target.memberId && !assignment) {
     throw new DomainError("NOT_FOUND", "Scheda non assegnata a questo iscritto.");
   }
 
@@ -716,16 +876,15 @@ export async function getPrintableScheda(
   const dayStart = new Date();
   dayStart.setUTCHours(0, 0, 0, 0);
 
-  // L'iscritto è assegnatario → getTemplateDetail lo autorizza.
-  const detail = await getTemplateDetail(prisma, templateId, memberId, {
+  const detail = await loadTemplateDetail(prisma, target.templateId, {
     signingDate: dayStart,
     expiresInSeconds: 48 * 60 * 60
   });
 
   return {
     detail,
-    member: assignment.user,
-    assignedAt: assignment.assignedAt.toISOString()
+    member: assignment?.user ?? null,
+    assignedAt: assignment?.assignedAt.toISOString() ?? null
   };
 }
 
