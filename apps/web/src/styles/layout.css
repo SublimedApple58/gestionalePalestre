@@ -117,6 +117,21 @@
   flex: none;
 }
 
+/* Sezione compatta (drawer, dialog): titolo piccolo, una riga fra le sezioni. */
+.ui-section[data-size="sm"] + .ui-section[data-size="sm"] {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+
+.ui-section[data-size="sm"] .ui-section-title {
+  font-size: var(--text-md);
+}
+
+.ui-section[data-size="sm"] .ui-section-head {
+  margin-bottom: var(--space-1);
+}
+
 /* ── Barra degli strumenti (ricerca e filtri sopra un elenco) ──────────── */
 
 .ui-toolbar {
@@ -180,6 +195,12 @@ a.ui-row:hover,
 button.ui-row:hover,
 .ui-row[data-interactive="true"]:hover {
   background: var(--color-fill-1);
+}
+
+/* Righe su più linee: la data a destra resta in alto. */
+.ui-row[data-align="start"] {
+  align-items: flex-start;
+  padding-block: var(--space-3);
 }
 
 .ui-row-main {
@@ -375,7 +396,8 @@ a.ui-row:hover .ui-row-chevron {
     color var(--dur-fast) var(--ease);
 }
 
-a.ui-page-btn:hover {
+a.ui-page-btn:hover,
+button.ui-page-btn:not(:disabled):hover {
   background: var(--color-fill-2);
   color: var(--color-text);
 }
@@ -385,6 +407,7 @@ a.ui-page-btn:hover {
   color: var(--color-text);
 }
 
+.ui-page-btn:disabled,
 .ui-page-btn[data-disabled="true"] {
   opacity: 0.35;
 }

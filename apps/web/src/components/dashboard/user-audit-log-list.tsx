@@ -1,12 +1,15 @@
 "use client";
 
-import { Loader2, RefreshCw } from "lucide-react";
-import { Button, Tag, Typography } from "antd";
+import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { AuditAction } from "@gestionale/db";
 
-const { Text } = Typography;
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Section } from "@/components/ui/page";
+import { EmptyState, Notice, Status, type Tone } from "@/components/ui/status";
+import { DrawerListSkeleton } from "./drawer-list-skeleton";
 
 type LogRow = {
   id: string;
@@ -42,17 +45,17 @@ const ACTION_LABEL: Record<AuditAction, string> = {
   PROFILE_UPDATED: "Anagrafica modificata"
 };
 
-const ACTION_COLOR: Partial<Record<AuditAction, string>> = {
-  USER_CREATED: "success",
-  USER_DELETED: "error",
-  SUBSCRIPTION_DEACTIVATED: "warning",
-  SUBSCRIPTION_REACTIVATED: "success",
-  SUBSCRIPTION_ASSIGNED: "success",
-  ENTRY_PACKAGE_ASSIGNED: "success",
-  ENTRY_PACKAGE_REMOVED: "warning",
-  DOC_APPROVED: "success",
-  DOC_REJECTED: "error",
-  DOC_REUPLOAD_REQUESTED: "warning"
+const ACTION_TONE: Partial<Record<AuditAction, Tone>> = {
+  USER_CREATED: "ok",
+  USER_DELETED: "bad",
+  SUBSCRIPTION_DEACTIVATED: "warn",
+  SUBSCRIPTION_REACTIVATED: "ok",
+  SUBSCRIPTION_ASSIGNED: "ok",
+  ENTRY_PACKAGE_ASSIGNED: "ok",
+  ENTRY_PACKAGE_REMOVED: "warn",
+  DOC_APPROVED: "ok",
+  DOC_REJECTED: "bad",
+  DOC_REUPLOAD_REQUESTED: "warn"
 };
 
 const dateFormatter = new Intl.DateTimeFormat("it-IT", {
@@ -189,76 +192,45 @@ export function UserAuditLogList({ userId }: { userId: string }) {
     }
   };
 
-  if (loading) {
-    return (
-      <div style={{ padding: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Loader2 size={16} className="spin" />
-      </div>
-    );
-  }
+  if (loading) return <DrawerListSkeleton />;
 
   if (error) {
     return (
-      <div style={{ padding: 16 }}>
-        <Text style={{ fontSize: 12, color: "#ef4444" }}>{error}</Text>
-        <div style={{ marginTop: 8 }}>
-          <Button size="small" onClick={refresh}>
-            Riprova
-          </Button>
-        </div>
-      </div>
+      <Notice tone="bad" action={<Button size="sm" onClick={refresh}>Riprova</Button>}>
+        {error}
+      </Notice>
     );
   }
 
   return (
-    <div className="drawer-tab-content">
-      <section className="user-drawer-section">
-      <div className="user-drawer-section-head">
-        <h4 className="user-drawer-section-title" style={{ marginBottom: 0 }}>
-          Cronologia azioni
-        </h4>
-        <Button
-          type="text"
-          size="small"
-          icon={<RefreshCw size={12} />}
-          onClick={refresh}
-          aria-label="Aggiorna"
-        />
-      </div>
-
+    <Section
+      size="sm"
+      title="Cronologia azioni"
+      actions={
+        <IconButton size="sm" label="Aggiorna" onClick={refresh}>
+          <RefreshCw aria-hidden="true" />
+        </IconButton>
+      }
+    >
       {items.length === 0 ? (
-        <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
-          Nessuna azione registrata su questo utente.
-        </Text>
+        <EmptyState layout="inline">Nessuna azione registrata su questo utente.</EmptyState>
       ) : (
-        <ul className="user-drawer-audit-list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul className="ui-rows" data-flush="true">
           {items.map((it) => {
             const desc = describePayload(it.action, it.payload);
-            const actorName = it.actor
-              ? `${it.actor.firstName} ${it.actor.lastName}`
-              : "Sistema";
+            const actorName = it.actor ? `${it.actor.firstName} ${it.actor.lastName}` : "Sistema";
             return (
-              <li
-                key={it.id}
-                style={{
-                  padding: "10px 0",
-                  borderBottom: "1px solid rgba(255,255,255,0.06)"
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
-                  <Tag color={ACTION_COLOR[it.action] ?? "default"}>{ACTION_LABEL[it.action] ?? it.action}</Tag>
-                  <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", textAlign: "right", flexShrink: 0 }}>
-                    {dateFormatter.format(new Date(it.createdAt))}
-                  </Text>
+              <li key={it.id} className="ui-row" data-align="start">
+                <div className="ui-row-main">
+                  <Status tone={ACTION_TONE[it.action] ?? "neutral"} wrap>
+                    {ACTION_LABEL[it.action] ?? it.action}
+                  </Status>
+                  {desc ? (
+                    <div className="udrawer-log-desc">{desc}</div>
+                  ) : null}
+                  <div className="ui-row-sub">da {actorName}</div>
                 </div>
-                {desc ? (
-                  <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.7)", display: "block", marginTop: 4 }}>
-                    {desc}
-                  </Text>
-                ) : null}
-                <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", display: "block", marginTop: 2 }}>
-                  da {actorName}
-                </Text>
+                <div className="ui-row-aside">{dateFormatter.format(new Date(it.createdAt))}</div>
               </li>
             );
           })}
@@ -266,13 +238,12 @@ export function UserAuditLogList({ userId }: { userId: string }) {
       )}
 
       {cursor ? (
-        <div style={{ marginTop: 12, display: "flex", justifyContent: "center" }}>
-          <Button size="small" onClick={loadMore} loading={loadingMore}>
+        <div className="udrawer-more">
+          <Button size="sm" onClick={loadMore} loading={loadingMore}>
             Carica altri
           </Button>
         </div>
       ) : null}
-      </section>
-    </div>
+    </Section>
   );
 }

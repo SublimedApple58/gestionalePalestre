@@ -28,6 +28,8 @@ type SelectBase = {
   variant?: "field" | "quiet";
   /** Testo fisso prima del valore (es. «Ordina:»). */
   prefix?: ReactNode;
+  /** Filtro con un valore diverso da quello di partenza: il testo si accende. */
+  active?: boolean;
   id?: string;
   "aria-label"?: string;
   className?: string;
@@ -60,6 +62,7 @@ export function Select({
   size = "md",
   variant = "field",
   prefix,
+  active,
   id,
   className,
   ...rest
@@ -80,6 +83,7 @@ export function Select({
           className={cx("ui-select", className)}
           data-size={size}
           data-variant={variant}
+          data-active={active ? "true" : undefined}
           {...rest}
         >
           <span className="ui-select-value">
@@ -142,6 +146,7 @@ export function Combobox({
   size = "md",
   variant = "field",
   prefix,
+  active: filterActive,
   id,
   className,
   ...rest
@@ -194,6 +199,7 @@ export function Combobox({
           className={cx("ui-select", className)}
           data-size={size}
           data-variant={variant}
+          data-active={filterActive ? "true" : undefined}
           data-empty={selected ? undefined : "true"}
           {...rest}
         >

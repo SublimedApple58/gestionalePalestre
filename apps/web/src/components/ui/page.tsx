@@ -70,21 +70,23 @@ type SectionProps = {
   note?: ReactNode;
   /** Azioni o link a destra del titolo. */
   actions?: ReactNode;
+  /** `sm` dentro drawer e dialog: titolo più piccolo, sezioni divise da una riga. */
+  size?: "md" | "sm";
   id?: string;
   className?: string;
   children: ReactNode;
 };
 
 /** Sezione di pagina: un titolo in chiaro e il contenuto sotto, senza cornice. */
-export function Section({ title, count, countTone = "default", note, actions, id, className, children }: SectionProps) {
+export function Section({ title, count, countTone = "default", note, actions, size, id, className, children }: SectionProps) {
   return (
-    <section className={cx("ui-section", className)} id={id}>
+    <section className={cx("ui-section", className)} id={id} data-size={size === "sm" ? "sm" : undefined}>
       <div className="ui-section-head">
         <h2 className="ui-section-title">
           {title}
           {count !== undefined ? (
             <span className="ui-section-count" data-tone={countTone === "bad" && count > 0 ? "bad" : undefined}>
-              {new Intl.NumberFormat("it-IT").format(count)}
+              {new Intl.NumberFormat("it-IT", { useGrouping: "always" }).format(count)}
             </span>
           ) : null}
         </h2>

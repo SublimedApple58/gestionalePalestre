@@ -21,6 +21,17 @@ type OverlayProps = {
   dismissOnOutside?: boolean;
 };
 
+/**
+ * All'apertura il fuoco va al pannello, non al primo bottone (che è la X e
+ * mostrerebbe il suo tooltip). Se un campo ha già preso il fuoco, resta lì.
+ */
+function focusPanel(event: Event) {
+  const panel = event.currentTarget as HTMLElement | null;
+  if (!panel) return;
+  event.preventDefault();
+  if (!panel.contains(document.activeElement)) panel.focus();
+}
+
 type DialogProps = OverlayProps & {
   size?: "sm" | "md" | "lg" | "xl";
 };
@@ -49,6 +60,7 @@ export function Dialog({
           data-size={size}
           {...(description ? {} : { "aria-describedby": undefined })}
           onInteractOutside={dismissOnOutside ? undefined : (event) => event.preventDefault()}
+          onOpenAutoFocus={focusPanel}
         >
           <div className="ui-dialog-head">
             <div className="ui-dialog-titles">
@@ -102,6 +114,7 @@ export function Drawer({
           data-size={size}
           aria-describedby={undefined}
           onInteractOutside={dismissOnOutside ? undefined : (event) => event.preventDefault()}
+          onOpenAutoFocus={focusPanel}
         >
           <RadixDialog.Title className="sr-only">{label}</RadixDialog.Title>
           <div className="ui-drawer-head">

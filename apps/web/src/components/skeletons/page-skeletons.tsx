@@ -108,92 +108,77 @@ function SkEventRow() {
 
 export function UtentiSkeleton() {
   return (
-    <div className="utenti-page sk-page" aria-busy="true">
+    <main className="ui-page sk-page" data-width="wide" aria-busy="true">
       <SkStatus />
-      <header className="utenti-header">
-        <div className="utenti-header-title">
-          <p className="panel-kicker">Gestione</p>
-          <h1 className="utenti-title">Utenti</h1>
+      <header className="ui-page-header">
+        <div className="ui-page-header-main">
+          <h1 className="t-display ui-page-title">Utenti</h1>
         </div>
-        <div className="utenti-header-actions">
-          <Sk w={230} h={40} r={10} />
-          <Sk w={166} h={44} r={12} />
+        <div className="ui-page-actions">
+          <Sk w={164} h={36} r={8} />
         </div>
       </header>
 
-      <div className="utenti-filters sk-utenti-filters">
-        <Sk w={280} h={35} r={10} />
-        <Sk w={330} h={35} r={10} />
-        <Sk w={378} h={35} r={10} />
-        <Sk w={536} h={35} r={10} />
-        <Sk w={620} h={38} r={10} />
+      <div className="ui-toolbar users-toolbar">
+        <Sk w={420} h={36} r={8} style={{ maxWidth: "100%" }} />
       </div>
-
-      <div className="utenti-meta">
-        <Sk w={74} h={13} />
+      <div className="ui-toolbar">
+        <Sk w={150} h={14} />
+        <Sk w={130} h={14} />
+        <Sk w={140} h={14} />
       </div>
 
       <UtentiTableSkeleton />
-    </div>
+    </main>
   );
 }
 
 /** Solo la tabella: resta sotto ai filtri mentre il server cerca. */
 export function UtentiTableSkeleton({ count = 12 }: { count?: number }) {
   return (
-    <div className="utenti-table-wrap" aria-hidden="true">
-      <div className="table-wrapper responsive-table">
-        <table>
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Email</th>
-              <th>Indirizzo</th>
-              <th>Ruolo</th>
-              <th>Istruttore</th>
-              <th>Abbonamento</th>
-              <th>Documenti</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows(count).map((i) => (
-              <tr key={i} className="sk-utenti-row">
-                <td data-label="Nome">
-                  <div className="user-cell">
-                    <Sk w={28} h={28} r="50%" />
+    <div className="ui-table-wrap" aria-hidden="true">
+      <table className="ui-table users-table">
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Abbonamento</th>
+            <th data-col="extra">Documenti</th>
+            <th data-col="extra">Istruttore</th>
+            <th data-col="extra">Ruolo</th>
+            <th data-col="extra">Indirizzo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows(count).map((i) => (
+            <tr key={i}>
+              <td data-col="nome">
+                <div className="ui-person">
+                  <Sk w={32} h={32} r="50%" />
+                  <SkStack gap={7}>
                     <Sk w={i % 3 === 0 ? 96 : 128} h={13} />
-                  </div>
-                </td>
-                <td data-label="Email">
-                  <Sk w={i % 2 === 0 ? 190 : 160} h={13} />
-                </td>
-                <td data-label="Indirizzo">
-                  <Sk w={110} h={13} />
-                </td>
-                <td data-label="Ruolo">
-                  <Sk w={64} h={18} r={6} />
-                </td>
-                <td data-label="Istruttore">
-                  <Sk w={90} h={13} />
-                </td>
-                <td data-label="Abbonamento">
-                  <SkStack gap={6}>
-                    <Sk w={70} h={13} />
-                    <Sk w={96} h={11} />
+                    <Sk w={i % 2 === 0 ? 180 : 150} h={11} />
                   </SkStack>
-                </td>
-                <td data-label="Documenti">
-                  <Sk w={78} h={20} r={6} />
-                </td>
-                <td data-label="Azioni" className="td-actions">
-                  <Sk w={88} h={30} r={9} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </td>
+              <td data-col="abbonamento">
+                <Sk w={i % 2 === 0 ? 170 : 140} h={13} />
+              </td>
+              <td data-col="extra">
+                <Sk w={72} h={13} />
+              </td>
+              <td data-col="extra">
+                <Sk w={90} h={13} />
+              </td>
+              <td data-col="extra">
+                <Sk w={56} h={13} />
+              </td>
+              <td data-col="extra" className="users-address">
+                <Sk w={120} h={13} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

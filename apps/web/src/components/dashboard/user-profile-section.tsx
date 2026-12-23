@@ -1,11 +1,15 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Button, Input } from "antd";
 import { DocumentType, type UserDocument } from "@gestionale/db";
-import { KeyRound, PencilLine } from "lucide-react";
+import { PencilLine } from "lucide-react";
 
 import { type ActionResult, updateUserProfileActionState } from "@/app/actions/dashboard-actions";
+import { Button } from "@/components/ui/button";
+import { DatePicker, todayYmd } from "@/components/ui/date-picker";
+import { Field, Input } from "@/components/ui/field";
+import { Section } from "@/components/ui/page";
+import { Notice } from "@/components/ui/status";
 import { useToast } from "@/components/ui/toast-provider";
 
 export type ProfileUser = {
@@ -52,11 +56,11 @@ function initialState(user: ProfileUser, taxCode: string | null): FormState {
   };
 }
 
-function Value({ children }: { children: string | null }) {
+function Value({ children, mono }: { children: string | null; mono?: boolean }) {
   return children ? (
-    <dd className="profile-value">{children}</dd>
+    <dd className={mono ? "t-num" : undefined}>{children}</dd>
   ) : (
-    <dd className="profile-value profile-value--empty">Non inserito</dd>
+    <dd className="t-subtle">Non inserito</dd>
   );
 }
 
@@ -101,121 +105,117 @@ export function UserProfileSection({ user }: { user: ProfileUser }) {
 
   if (!editing) {
     return (
-      <section className="user-drawer-section profile-section">
-        <div className="user-drawer-section-head">
-          <h4 className="user-drawer-section-title">Anagrafica</h4>
-          <button type="button" className="profile-edit-btn" onClick={startEditing}>
-            <PencilLine size={13} strokeWidth={2.2} />
+      <Section
+        size="sm"
+        title="Anagrafica"
+        actions={
+          <Button variant="ghost" size="sm" icon={<PencilLine aria-hidden="true" />} onClick={startEditing}>
             Modifica
-          </button>
-        </div>
-        <dl className="profile-grid">
-          <div className="profile-cell">
-            <dt>Nome</dt>
-            <Value>{user.firstName}</Value>
-          </div>
-          <div className="profile-cell">
-            <dt>Cognome</dt>
-            <Value>{user.lastName}</Value>
-          </div>
-          <div className="profile-cell profile-cell--wide">
-            <dt>
-              Email <span className="profile-login-tag">login</span>
-            </dt>
-            <Value>{user.email}</Value>
-          </div>
-          <div className="profile-cell">
-            <dt>Telefono</dt>
-            <Value>{user.phoneNumber}</Value>
-          </div>
-          <div className="profile-cell">
-            <dt>Data di nascita</dt>
-            <Value>{formatBirth(toYmdUtc(user.dateOfBirth))}</Value>
-          </div>
-          <div className="profile-cell profile-cell--wide">
-            <dt>Codice fiscale</dt>
-            <dd className={`profile-value profile-mono${taxCode ? "" : " profile-value--empty"}`}>
-              {taxCode ?? (taxDocs.length ? "Non letto dalla tessera" : "Tessera non caricata")}
-            </dd>
-          </div>
-          <div className="profile-cell profile-cell--wide">
-            <dt>Indirizzo</dt>
-            <Value>{user.address}</Value>
-          </div>
+          </Button>
+        }
+      >
+        <dl className="ui-facts" data-flush="true">
+          <dt>Nome</dt>
+          <Value>{`${user.firstName} ${user.lastName}`}</Value>
+          <dt>Email di accesso</dt>
+          <Value>{user.email}</Value>
+          <dt>Telefono</dt>
+          <Value mono>{user.phoneNumber}</Value>
+          <dt>Data di nascita</dt>
+          <Value mono>{formatBirth(toYmdUtc(user.dateOfBirth))}</Value>
+          <dt>Codice fiscale</dt>
+          {taxCode ? (
+            <dd className="udrawer-mono">{taxCode}</dd>
+          ) : (
+            <dd className="t-subtle">{taxDocs.length ? "Non letto dalla tessera" : "Tessera non caricata"}</dd>
+          )}
+          <dt>Indirizzo</dt>
+          <Value>{user.address}</Value>
         </dl>
-      </section>
+      </Section>
     );
   }
 
   return (
-    <section className="user-drawer-section profile-section profile-section--editing">
-      <div className="user-drawer-section-head">
-        <h4 className="user-drawer-section-title">Modifica anagrafica</h4>
-      </div>
-      <form action={action} className="profile-form">
+    <Section size="sm" title="Modifica anagrafica">
+      <form action={action} className="ui-stack udrawer-form">
         <input type="hidden" name="targetUserId" value={user.id} />
-        <div className="profile-grid">
-          <label className="profile-cell">
-            <span className="profile-label">Nome</span>
-            <Input name="firstName" value={form.firstName} onChange={set("firstName")} className="dark-input" required autoComplete="off" />
-          </label>
-          <label className="profile-cell">
-            <span className="profile-label">Cognome</span>
-            <Input name="lastName" value={form.lastName} onChange={set("lastName")} className="dark-input" required autoComplete="off" />
-          </label>
-          <label className="profile-cell profile-cell--wide">
-            <span className="profile-label">
-              Email <span className="profile-login-tag">login</span>
-            </span>
-            <Input name="email" type="email" value={form.email} onChange={set("email")} className="dark-input" required autoComplete="off" />
-            {emailChanged ? (
-              <span className="profile-note profile-note--warn">
-                <KeyRound size={13} strokeWidth={2.2} />
-                <span>
-                  È l&apos;email di accesso: da ora l&apos;iscritto entra con questa, scritta esattamente così
-                  (maiuscole comprese). La password non cambia e chi è già collegato resta dentro.
-                </span>
-              </span>
-            ) : null}
-          </label>
-          <label className="profile-cell">
-            <span className="profile-label">Telefono</span>
-            <Input name="phoneNumber" type="tel" value={form.phoneNumber} onChange={set("phoneNumber")} className="dark-input" placeholder="+39 333 123 4567" autoComplete="off" />
-          </label>
-          <label className="profile-cell">
-            <span className="profile-label">Data di nascita</span>
-            <Input name="dateOfBirth" type="date" value={form.dateOfBirth} onChange={set("dateOfBirth")} className="dark-input profile-date" max={new Date().toISOString().slice(0, 10)} />
-          </label>
-          <label className="profile-cell profile-cell--wide">
-            <span className="profile-label">Codice fiscale</span>
+        <div className="ui-grid udrawer-grid" data-cols="2">
+          <Field label="Nome">
+            <Input name="firstName" value={form.firstName} onChange={set("firstName")} required autoComplete="off" />
+          </Field>
+          <Field label="Cognome">
+            <Input name="lastName" value={form.lastName} onChange={set("lastName")} required autoComplete="off" />
+          </Field>
+        </div>
+        <Field label="Email di accesso">
+          <Input name="email" type="email" value={form.email} onChange={set("email")} required autoComplete="off" />
+        </Field>
+        {emailChanged ? (
+          <Notice tone="warn">
+            È l&apos;email di accesso: da ora l&apos;iscritto entra con questa, scritta esattamente così (maiuscole
+            comprese). La password non cambia e chi è già collegato resta dentro.
+          </Notice>
+        ) : null}
+        <div className="ui-grid udrawer-grid" data-cols="2">
+          <Field label="Telefono">
             <Input
-              name="taxCode"
-              value={form.taxCode}
-              onChange={(e) => setForm((prev) => ({ ...prev, taxCode: e.target.value.toUpperCase() }))}
-              className="dark-input profile-mono"
-              maxLength={16}
-              disabled={taxDocs.length === 0}
-              placeholder={taxDocs.length === 0 ? "Carica prima la tessera sanitaria" : "RSSMRA80A01H501U"}
+              name="phoneNumber"
+              type="tel"
+              value={form.phoneNumber}
+              onChange={set("phoneNumber")}
+              placeholder="+39 333 123 4567"
               autoComplete="off"
             />
-            {taxDocs.length === 0 ? (
-              <span className="profile-note">Il codice fiscale si salva sulla tessera: caricala dalla scheda Documenti.</span>
-            ) : null}
-          </label>
-          <label className="profile-cell profile-cell--wide">
-            <span className="profile-label">Indirizzo</span>
-            <Input name="address" value={form.address} onChange={set("address")} className="dark-input" placeholder="Via Roma 1, 20100 Milano" autoComplete="off" />
-          </label>
+          </Field>
+          <Field label="Data di nascita" as="div">
+            <DatePicker
+              name="dateOfBirth"
+              aria-label="Data di nascita"
+              value={form.dateOfBirth}
+              onChange={(value) => setForm((prev) => ({ ...prev, dateOfBirth: value }))}
+              max={todayYmd()}
+              clearable
+            />
+          </Field>
         </div>
-        <div className="profile-actions">
-          <Button size="small" onClick={() => setEditing(false)} disabled={pending}>
+        <Field
+          label="Codice fiscale"
+          hint={
+            taxDocs.length === 0
+              ? "Il codice fiscale si salva sulla tessera: caricala dalla scheda Documenti."
+              : undefined
+          }
+        >
+          <Input
+            name="taxCode"
+            value={form.taxCode}
+            onChange={(e) => setForm((prev) => ({ ...prev, taxCode: e.target.value.toUpperCase() }))}
+            className="udrawer-mono"
+            maxLength={16}
+            disabled={taxDocs.length === 0}
+            placeholder={taxDocs.length === 0 ? "Carica prima la tessera sanitaria" : "RSSMRA80A01H501U"}
+            autoComplete="off"
+          />
+        </Field>
+        <Field label="Indirizzo">
+          <Input
+            name="address"
+            value={form.address}
+            onChange={set("address")}
+            placeholder="Via Roma 1, 20100 Milano"
+            autoComplete="off"
+          />
+        </Field>
+        <div className="ui-form-actions">
+          <Button onClick={() => setEditing(false)} disabled={pending}>
             Annulla
           </Button>
-          <Button type="primary" htmlType="submit" size="small" loading={pending}>
+          <Button variant="primary" type="submit" loading={pending}>
             Salva anagrafica
           </Button>
         </div>
       </form>
-    </section>
+    </Section>
   );
 }
