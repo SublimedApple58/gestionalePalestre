@@ -37,7 +37,7 @@ async function launchBrowser(): Promise<Browser> {
 }
 
 /** Un solo Chromium per istanza: le stampe successive non pagano l'avvio. */
-async function getBrowser(): Promise<Browser> {
+export async function getBrowser(): Promise<Browser> {
   if (browserPromise) {
     const browser = await browserPromise.catch(() => null);
     if (browser?.connected) {

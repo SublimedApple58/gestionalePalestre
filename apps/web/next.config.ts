@@ -42,6 +42,10 @@ const nextConfig: NextConfig = {
     // La chiave è un glob: "[id]" verrebbe letto come classe di caratteri.
     "/api/schede/*/pdf": [
       "../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**"
+    ],
+    // Export PDF dell'elenco Utenti: stesso Chromium.
+    "/api/utenti/pdf": [
+      "../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**"
     ]
   },
   images: {

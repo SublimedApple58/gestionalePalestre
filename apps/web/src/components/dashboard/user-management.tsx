@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Pencil, Search, UserPlus } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileDown, Pencil, Search, UserPlus } from "lucide-react";
 import { Modal, Button, Input, Typography, Space, Flex } from "antd";
 import { UserRole } from "@gestionale/db";
 
@@ -119,6 +119,8 @@ export function UserManagement({
     openUser ? previewOf(openUser) : null
   );
   const [showAddModal, setShowAddModal] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Indirizzi chiesti da qui e non ancora confermati dal server. Se il server
   // arriva con un indirizzo che non abbiamo chiesto noi (indietro/avanti del
@@ -211,6 +213,43 @@ export function UserManagement({
       photo: (detail ? openUserPhotoUrl : null) ?? profilePhotoUrls[drawerUser.id] ?? previous?.photo
     };
   }
+
+  /**
+   * Esporta in PDF l'elenco a video: stessi filtri dell'indirizzo, tutte le
+   * pagine. Il server legge e impagina; qui arriva solo il file da salvare.
+   */
+  const exportPdf = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const qs = userListQueryString({ ...params, page: 1 });
+      const response = await fetch(qs ? `/api/utenti/pdf?${qs}` : "/api/utenti/pdf");
+      if (!response.ok) {
+        setExportError(
+          response.status === 422
+            ? "Troppi utenti per un solo PDF: restringi i filtri."
+            : response.status === 401 || response.status === 403
+              ? "Sessione scaduta: accedi di nuovo."
+              : "Non sono riuscito a creare il PDF. Riprova."
+        );
+        return;
+      }
+      const fileName =
+        /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "utenti.pdf";
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setExportError("Non sono riuscito a creare il PDF. Riprova.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const firstRow = matching === 0 ? 0 : (filters.page - 1) * USERS_PAGE_SIZE + 1;
   const lastRow = Math.min(matching, firstRow + rows.length - 1);
@@ -356,6 +395,23 @@ export function UserManagement({
               ? `${numberFormat.format(total)} utenti`
               : `${numberFormat.format(matching)} di ${numberFormat.format(total)} utenti`}
           </span>
+          <div className="utenti-export">
+            {exportError ? (
+              <span className="utenti-export-error" role="alert">
+                {exportError}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="button button-ghost small"
+              onClick={exportPdf}
+              disabled={exporting || isPending || matching === 0}
+              title="Scarica in PDF l'elenco con i filtri scelti, tutte le pagine"
+            >
+              <FileDown size={14} aria-hidden="true" />
+              {exporting ? "Preparo il PDF…" : "Esporta PDF"}
+            </button>
+          </div>
         </div>
 
         {/* Tabella: mentre il server risponde resta al suo posto, attenuata */}

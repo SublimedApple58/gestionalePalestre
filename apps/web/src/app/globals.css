@@ -3441,7 +3441,28 @@ tbody tr:hover td:first-child {
 }
 
 .utenti-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   margin-bottom: 10px;
+}
+
+/* «Esporta PDF»: accanto al conteggio, perché esporta proprio quell'elenco. */
+.utenti-export {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+.utenti-export-error {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #ff9aa2;
 }
 
 .utenti-meta-count {
