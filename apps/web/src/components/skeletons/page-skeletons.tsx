@@ -169,65 +169,63 @@ export function SchedeSkeleton() {
   const isMember = role === UserRole.SUBSCRIBER;
 
   return (
-    <main className="profile-shell sk-page" aria-busy="true">
+    <main className="ui-page sk-page" data-width={isMember ? "narrow" : undefined} aria-busy="true">
       <SkStatus />
-      <header className="profile-header">
-        <div>
-          <p className="eyebrow">Allenamento</p>
-          <h1 className="page-title">{isMember ? "Le mie schede" : "Schede"}</h1>
-          <p className="subtitle">
-            <Sk w="min(340px, 80vw)" h={13} style={{ display: "inline-block", verticalAlign: "middle" }} />
-          </p>
-        </div>
+      <header className="ui-page-header">
+        <h1 className="ui-page-title">{isMember ? "Le mie schede" : "Schede"}</h1>
       </header>
 
-      {isMember ? (
-        <ul className="schede-list">
-          {rows(4).map((i) => (
-            <li key={i} className="sk-no-rise">
-              <SkPanel h={103}>
-                <SkStack gap={10}>
-                  <Sk w="62%" h={17} />
-                  <Sk w="44%" h={12} />
-                </SkStack>
-              </SkPanel>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="staff-schede">
-          <Sk h={48} r={12} style={{ marginBottom: 16 }} />
-          <ul className="staff-schede-list">
-            {rows(10).map((i) => (
-              <li key={i} className="staff-scheda-row sk-scheda-row">
-                <SkStack gap={9}>
-                  <Sk w={i % 3 === 1 ? 120 : 210} h={15} />
-                  <Sk w={300} h={11} />
-                </SkStack>
-                <Sk w={84} h={30} r={9} />
-              </li>
-            ))}
-          </ul>
+      {isMember ? null : (
+        <div className="ui-toolbar">
+          <Sk w="min(420px, 100%)" h={36} r={8} />
         </div>
       )}
+      <div className="ui-rows">
+        {rows(isMember ? 4 : 10).map((i) => (
+          <div key={i} className="ui-row">
+            <SkStack gap={8}>
+              <Sk w={i % 3 === 1 ? 120 : 210} h={14} />
+              <Sk w={300} h={12} style={{ maxWidth: "80%" }} />
+            </SkStack>
+          </div>
+        ))}
+      </div>
     </main>
   );
 }
 
 export function SchedaDetailSkeleton() {
   return (
-    <main className="profile-shell sk-page" aria-busy="true">
+    <main className="ui-page sk-page" aria-busy="true">
       <SkStatus />
-      <Sk w={110} h={16} style={{ marginBottom: 20 }} />
-      <SkStack gap={12} style={{ marginBottom: 24 }}>
-        <Sk w={120} h={11} />
-        <Sk w="min(420px, 80%)" h={34} />
-        <Sk w="min(560px, 100%)" h={13} />
-        <Sk w="min(480px, 90%)" h={13} />
-      </SkStack>
-      <SkPanel h={72} />
-      <div className="sk-gap" />
-      <SkPanel h={420} />
+      <header className="ui-page-header">
+        <div className="ui-page-header-main">
+          <Sk w={84} h={13} style={{ marginBottom: 14 }} />
+          <Sk w="min(420px, 80%)" h={40} />
+          <Sk w="min(360px, 70%)" h={13} style={{ marginTop: 14 }} />
+        </div>
+        <Sk w={104} h={36} r={8} />
+      </header>
+      <section className="ui-section">
+        <div className="ui-section-head">
+          <Sk w={190} h={18} />
+        </div>
+        <div className="sch-exercises">
+          {rows(4).map((i) => (
+            <div key={i} className="sch-exercise">
+              <div className="sch-exercise-head">
+                <Sk w={56} h={56} r={8} />
+                <Sk w={160} h={14} style={{ marginTop: 6 }} />
+              </div>
+              <SkStack gap={10}>
+                <Sk w={240} h={13} />
+                <Sk w={220} h={13} />
+                <Sk w={240} h={13} />
+              </SkStack>
+            </div>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }
@@ -236,38 +234,33 @@ export function SchedaDetailSkeleton() {
 
 export function StatsSkeleton() {
   return (
-    <main className="stats-shell sk-page" aria-busy="true">
+    <main className="ui-page sk-page" aria-busy="true">
       <SkStatus />
-      <header className="stats-top">
-        <div>
-          <span className="stats-kick">Dashboard titolare · House of Muscle</span>
-          <h1 className="stats-title">Statistiche</h1>
-        </div>
-        <Sk w={233} h={46} r={12} />
+      <header className="ui-page-header">
+        <h1 className="ui-page-title">Statistiche</h1>
+        <Sk w={260} h={36} r={8} />
       </header>
 
-      <div className="stats-kpis">
+      <div className="st-kpis">
         {rows(4).map((i) => (
-          <div key={i} className={i === 0 ? "stats-kpi accent" : "stats-kpi"}>
-            <SkStack gap={12}>
-              <Sk w={96} h={12} />
-              <Sk w={110} h={40} />
-              <Sk w={130} h={12} />
-            </SkStack>
+          <div key={i} className="ui-stat st-kpi">
+            <Sk w={110} h={13} />
+            <Sk w={120} h={46} />
+            <Sk w={140} h={13} />
           </div>
         ))}
       </div>
 
-      <section className="stats-band">
-        <div className="stats-sec-h">
-          <Sk w={90} h={22} />
-        </div>
-        <div className="stats-row-two">
-          <SkPanel h={261} className="sk-stats-panel" />
-          <SkPanel h={261} className="sk-stats-panel" />
-        </div>
-        <SkPanel h={285} className="sk-stats-panel stats-mt" />
-      </section>
+      <div className="st-two">
+        {rows(2).map((i) => (
+          <section key={i} className="ui-section">
+            <div className="ui-section-head">
+              <Sk w={170} h={18} />
+            </div>
+            <Sk h={250} r={8} />
+          </section>
+        ))}
+      </div>
     </main>
   );
 }
@@ -276,33 +269,28 @@ export function StatsSkeleton() {
 
 export function TrainerSkeleton() {
   return (
-    <main className="dashboard-shell sk-page" aria-busy="true">
+    <main className="ui-page sk-page" aria-busy="true">
       <SkStatus />
-      <section className="trainers-admin">
-        <header className="trainers-admin-head">
-          <div>
-            <span className="trainers-admin-eyebrow">Vetrina · app iscritti e sito</span>
-            <h1 className="trainers-admin-title">Personal trainer</h1>
-            <p className="trainers-admin-lead">
-              <Sk w="min(520px, 90%)" h={13} style={{ display: "inline-block" }} />
-            </p>
-          </div>
-          <Sk w={156} h={44} r={12} />
-        </header>
+      <header className="ui-page-header">
+        <div className="ui-page-header-main">
+          <h1 className="ui-page-title">Personal trainer</h1>
+          <Sk w="min(560px, 90%)" h={13} style={{ marginTop: 14 }} />
+        </div>
+        <Sk w={148} h={36} r={8} />
+      </header>
 
-        <ol className="trainers-admin-list">
-          {rows(4).map((i) => (
-            <li key={i} className="trainers-admin-row sk-trainer-row">
-              <Sk w={18} h={46} r={6} />
-              <Sk w={64} h={80} r={12} />
-              <SkStack gap={10}>
-                <Sk w={180} h={15} />
-                <Sk w="min(440px, 90%)" h={12} />
-              </SkStack>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="ui-rows">
+        {rows(4).map((i) => (
+          <div key={i} className="ui-row pt-row">
+            <Sk w={28} h={60} r={6} />
+            <Sk w={48} h={60} r={6} />
+            <SkStack gap={8}>
+              <Sk w={180} h={14} />
+              <Sk w="min(440px, 90%)" h={12} />
+            </SkStack>
+          </div>
+        ))}
+      </div>
     </main>
   );
 }

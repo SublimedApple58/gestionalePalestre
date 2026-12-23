@@ -3,12 +3,15 @@
 import { useState, type ReactNode } from "react";
 import { FileDown, Printer, X } from "lucide-react";
 
+import { Button, ButtonLink } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Segmented } from "@/components/ui/segmented";
+
 /** Impaginazione degli esercizi: due colonne (meno fogli) o una colonna. */
 type SheetLayout = "due" | "una";
 
-/** `hint` si vede solo dove c'è spazio (non sul telefono). */
-const LAYOUT_OPTIONS: { value: SheetLayout; label: string; hint?: string }[] = [
-  { value: "due", label: "2 colonne", hint: "meno fogli" },
+const LAYOUT_OPTIONS: { value: SheetLayout; label: string }[] = [
+  { value: "due", label: "2 colonne" },
   { value: "una", label: "1 colonna" }
 ];
 
@@ -70,53 +73,32 @@ export function SchedaPrintFrame({ children, initialLayout = "due", pdfHref }: S
   return (
     <div className="stampa-desk" data-layout={layout}>
       <div className="stampa-toolbar">
-        <div className="stampa-toolbar-format" role="group" aria-label="Impaginazione">
-          <span className="stampa-toolbar-label">Foglio A4</span>
-          {LAYOUT_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className="stampa-seg"
-              aria-pressed={layout === option.value}
-              onClick={() => setLayout(option.value)}
-            >
-              {option.label}
-              {option.hint ? <span className="stampa-seg-hint"> · {option.hint}</span> : null}
-            </button>
-          ))}
-        </div>
-        <div className="stampa-toolbar-actions">
-          <button
-            type="button"
-            className="stampa-btn stampa-btn--ghost stampa-btn--close"
-            onClick={handleClose}
-            aria-label="Chiudi"
-          >
-            <X size={18} aria-hidden="true" />
-            <span className="stampa-btn-label">Chiudi</span>
-          </button>
-          {pdfUrl ? (
-            <a
-              className="stampa-btn stampa-btn--ghost stampa-btn--pdf"
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener"
-              aria-label="Apri il PDF"
-            >
-              <FileDown size={18} aria-hidden="true" />
-              <span className="stampa-btn-label">PDF</span>
-            </a>
-          ) : null}
-          <button
-            type="button"
-            className="stampa-btn stampa-btn--primary"
-            onClick={handlePrint}
-            disabled={preparing}
-          >
-            <Printer size={20} aria-hidden="true" />
-            {preparing ? "Carico le foto…" : "Stampa"}
-          </button>
-        </div>
+        <IconButton label="Chiudi" onClick={handleClose}>
+          <X aria-hidden="true" />
+        </IconButton>
+        <Segmented
+          label="Impaginazione del foglio A4"
+          value={layout}
+          onValueChange={setLayout}
+          options={LAYOUT_OPTIONS}
+          className="stampa-layout"
+          block
+        />
+        <span className="stampa-toolbar-space" />
+        {pdfUrl ? (
+          <ButtonLink href={pdfUrl} external target="_blank" rel="noopener" icon={<FileDown aria-hidden="true" />}>
+            PDF
+          </ButtonLink>
+        ) : null}
+        <Button
+          variant="primary"
+          className="stampa-print"
+          icon={<Printer aria-hidden="true" />}
+          loading={preparing}
+          onClick={handlePrint}
+        >
+          {preparing ? "Carico le foto…" : "Stampa"}
+        </Button>
       </div>
       {children}
     </div>

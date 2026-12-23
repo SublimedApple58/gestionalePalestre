@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Drawer, Input, Popconfirm, Switch } from "antd";
-import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Pencil, Plus, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, ExternalLink, ImagePlus, Plus, UserRound } from "lucide-react";
 
 import {
   createTrainerPhotoUploadUrlAction,
@@ -13,6 +12,14 @@ import {
   setTrainerVisibilityAction,
   type TrainerActionResult
 } from "@/app/actions/trainer-actions";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Switch } from "@/components/ui/checkbox";
+import { useConfirm } from "@/components/ui/confirm";
+import { Drawer } from "@/components/ui/dialog";
+import { Field, Input, Textarea } from "@/components/ui/field";
+import { IconButton } from "@/components/ui/icon-button";
+import { Page, PageHeader } from "@/components/ui/page";
+import { EmptyState } from "@/components/ui/status";
 import { useToast } from "@/components/ui/toast-provider";
 import {
   bioPlainText,
@@ -77,75 +84,78 @@ export function TrainerAdmin({ trainers }: { trainers: AdminTrainer[] }) {
   const openEdit = (t: AdminTrainer) => setDraft({ ...t, whatsappNumber: formatItalianMobile(t.whatsappNumber), newPhoto: null });
 
   return (
-    <main className="dashboard-shell page-enter">
-    <section className="trainers-admin">
-      <header className="trainers-admin-head">
-        <div>
-          <span className="trainers-admin-eyebrow">Vetrina · app iscritti e sito</span>
-          <h1 className="trainers-admin-title">Personal trainer</h1>
-          <p className="trainers-admin-lead">
-            L&apos;ordine e la visibilità qui valgono sia per l&apos;app sia per houseofmuscle.it (aggiornamento entro ~5 minuti).
-          </p>
-        </div>
-        <button type="button" className="button button-primary" onClick={() => setDraft({ ...EMPTY_DRAFT })}>
-          <Plus size={16} /> Nuovo trainer
-        </button>
-      </header>
+    <Page>
+      <PageHeader
+        title="Personal trainer"
+        aside={trainers.length > 0 ? String(trainers.length) : undefined}
+        lede="Ordine e visibilità valgono per l'app degli iscritti e per houseofmuscle.it. Il sito si aggiorna entro 5 minuti."
+        actions={
+          <Button
+            variant="primary"
+            icon={<Plus aria-hidden="true" />}
+            data-shortcut-new
+            onClick={() => setDraft({ ...EMPTY_DRAFT })}
+          >
+            Nuovo trainer
+          </Button>
+        }
+      />
 
       {trainers.length === 0 ? (
-        <div className="trainers-admin-empty">
-          Nessun trainer. Aggiungine uno: comparirà nell&apos;app degli iscritti e sul sito.
-        </div>
+        <EmptyState title="Nessun trainer">
+          Aggiungine uno: comparirà nell&apos;app degli iscritti e sul sito.
+        </EmptyState>
       ) : (
-        <ol className="trainers-admin-list">
+        <ol className="ui-rows pt-list">
           {trainers.map((t, index) => (
-            <li key={t.id} className={`trainers-admin-row${t.isVisible ? "" : " is-hidden"}`}>
-              <div className="trainers-admin-order">
-                <button
-                  type="button"
-                  aria-label={`Sposta ${t.firstName} su`}
+            <li key={t.id} className="ui-row pt-row" data-hidden={t.isVisible ? undefined : "true"}>
+              <div className="pt-order">
+                <IconButton
+                  size="sm"
+                  label={`Sposta ${t.firstName} su`}
                   disabled={pending || index === 0}
                   onClick={() => run(() => moveTrainerAction(t.id, -1))}
                 >
-                  <ArrowUp size={14} />
-                </button>
-                <span>{index + 1}</span>
-                <button
-                  type="button"
-                  aria-label={`Sposta ${t.firstName} giù`}
+                  <ArrowUp aria-hidden="true" />
+                </IconButton>
+                <span className="pt-order-n">{index + 1}</span>
+                <IconButton
+                  size="sm"
+                  label={`Sposta ${t.firstName} giù`}
                   disabled={pending || index === trainers.length - 1}
                   onClick={() => run(() => moveTrainerAction(t.id, 1))}
                 >
-                  <ArrowDown size={14} />
-                </button>
+                  <ArrowDown aria-hidden="true" />
+                </IconButton>
               </div>
-              {t.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className="trainers-admin-thumb" src={t.photoUrl} alt="" />
-              ) : (
-                <span className="trainers-admin-thumb is-empty">
-                  <UserRound size={22} />
+
+              <button type="button" className="pt-open" onClick={() => openEdit(t)}>
+                {t.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="pt-thumb" src={t.photoUrl} alt="" />
+                ) : (
+                  <span className="pt-thumb" data-empty="true">
+                    <UserRound aria-hidden="true" />
+                  </span>
+                )}
+                <span className="ui-row-main">
+                  <span className="ui-row-title">
+                    {t.firstName} {t.lastName}
+                  </span>
+                  <span className="ui-row-sub">{bioPlainText(t.bio)}</span>
                 </span>
-              )}
-              <div className="trainers-admin-main">
-                <div className="trainers-admin-name">
-                  {t.firstName} {t.lastName}
-                </div>
-                <div className="trainers-admin-excerpt">{bioPlainText(t.bio)}</div>
-              </div>
-              <div className="trainers-admin-phone">{formatItalianMobile(t.whatsappNumber)}</div>
-              <label className="trainers-admin-visible">
-                <Switch
-                  size="small"
-                  checked={t.isVisible}
-                  disabled={pending}
-                  onChange={(checked) => run(() => setTrainerVisibilityAction(t.id, checked))}
-                />
-                <span>{t.isVisible ? "Visibile" : "Nascosto"}</span>
-              </label>
-              <button type="button" className="trainers-admin-edit" aria-label={`Modifica ${t.firstName}`} onClick={() => openEdit(t)}>
-                <Pencil size={15} />
+                <span className="pt-phone">{formatItalianMobile(t.whatsappNumber)}</span>
+                <ChevronRight className="ui-row-chevron" aria-hidden="true" />
               </button>
+
+              <Switch
+                className="pt-visible"
+                checked={t.isVisible}
+                disabled={pending}
+                onCheckedChange={(checked) => run(() => setTrainerVisibilityAction(t.id, checked))}
+              >
+                {t.isVisible ? "Visibile" : "Nascosto"}
+              </Switch>
             </li>
           ))}
         </ol>
@@ -173,8 +183,7 @@ export function TrainerAdmin({ trainers }: { trainers: AdminTrainer[] }) {
         }
         onDelete={(id) => run(() => deleteTrainerAction(id), () => setDraft(null))}
       />
-    </section>
-    </main>
+    </Page>
   );
 }
 
@@ -194,8 +203,13 @@ function TrainerDrawer({
   onDelete: (id: string) => void;
 }) {
   const { addToast } = useToast();
+  const confirm = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  // L'ultima bozza resta a schermo mentre il pannello si chiude.
+  const [last, setLast] = useState<Draft | null>(draft);
+  if (draft && draft !== last) setLast(draft);
+  const shown = draft ?? last;
 
   // Libera l'anteprima locale (object URL) quando cambia o si chiude il drawer.
   const localPreview = draft?.newPhoto ? draft.photoUrl : null;
@@ -205,12 +219,13 @@ function TrainerDrawer({
     };
   }, [localPreview]);
 
-  if (!draft) return <Drawer open={false} />;
-
-  const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
-  const phone = normalizeItalianMobile(draft.whatsappNumber);
-  const canSave =
-    draft.firstName.trim() && draft.lastName.trim() && draft.bio.trim() && phone && !uploading && !pending;
+  const set = (patch: Partial<Draft>) => {
+    if (draft) onChange({ ...draft, ...patch });
+  };
+  const phone = shown ? normalizeItalianMobile(shown.whatsappNumber) : null;
+  const canSave = Boolean(
+    draft && draft.firstName.trim() && draft.lastName.trim() && draft.bio.trim() && phone && !uploading && !pending
+  );
 
   async function onPickPhoto(file: File | undefined) {
     if (!file || !draft) return;
@@ -243,142 +258,134 @@ function TrainerDrawer({
     }
   }
 
+  async function askDelete(id: string) {
+    const ok = await confirm({
+      title: "Eliminare il trainer?",
+      description: "Sparisce dall'app e dal sito. Per toglierlo solo per un periodo basta spegnere «Visibile».",
+      confirmLabel: "Elimina",
+      tone: "danger"
+    });
+    if (ok) onDelete(id);
+  }
+
+  const title = shown?.id ? "Modifica trainer" : "Nuovo trainer";
+
   return (
     <Drawer
-      open
-      onClose={onClose}
-      placement="right"
-      width={480}
-      title={draft.id ? "Modifica trainer" : "Nuovo trainer"}
-      className="dark-drawer"
-      styles={{
-        content: {
-          background:
-            "radial-gradient(ellipse at 100% 0%, rgba(223,37,49,0.1), transparent 50%), linear-gradient(180deg,rgba(18,18,26,0.99) 0%,rgba(10,10,16,1) 100%)",
-          borderLeft: "1px solid rgba(223,37,49,0.22)"
-        }
+      open={draft !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
+      label={title}
+      header={<div className="ui-drawer-title">{title}</div>}
       footer={
-        <div className="trainers-drawer-footer">
-          {draft.id ? (
-            <Popconfirm
-              title="Eliminare il trainer?"
-              description="Sparisce da app e sito. Per toglierlo solo temporaneamente usa “Visibile”."
-              okText="Elimina"
-              cancelText="Annulla"
-              okButtonProps={{ danger: true }}
-              onConfirm={() => onDelete(draft.id as string)}
-            >
-              <Button danger disabled={pending}>
+        shown ? (
+          <>
+            {shown.id ? (
+              <Button variant="danger" disabled={pending} onClick={() => askDelete(shown.id as string)}>
                 Elimina
               </Button>
-            </Popconfirm>
-          ) : (
-            <span />
-          )}
-          <div className="trainers-drawer-footer-actions">
+            ) : null}
+            <span className="pt-foot-space" />
             <Button onClick={onClose}>Annulla</Button>
-            <Button type="primary" disabled={!canSave} loading={pending} onClick={() => onSave(draft)}>
+            <Button variant="primary" disabled={!canSave} loading={pending} onClick={() => draft && onSave(draft)}>
               Salva
             </Button>
-          </div>
-        </div>
+          </>
+        ) : null
       }
     >
-      <div className="trainers-drawer">
-        <div className="trainers-drawer-photo">
-          {draft.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={draft.photoUrl} alt="" />
-          ) : (
-            <span className="is-empty">
-              <UserRound size={34} />
-            </span>
-          )}
-          <div>
-            <Button icon={<ImagePlus size={15} />} loading={uploading} onClick={() => fileRef.current?.click()}>
-              {draft.photoUrl ? "Cambia foto" : "Carica foto"}
-            </Button>
-            <p className="trainers-drawer-hint">
-              JPG, PNG o WEBP, max 5 MB.
-              <br />
-              Viene mostrata verticale (4:5): meglio una foto a mezzo busto.
-            </p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept={TRAINER_PHOTO_MIME_TYPES.join(",")}
-              hidden
-              onChange={(e) => onPickPhoto(e.target.files?.[0])}
-            />
+      {shown ? (
+        <div className="ui-stack pt-form">
+          <div className="pt-photo">
+            {shown.photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="pt-photo-img" src={shown.photoUrl} alt="" />
+            ) : (
+              <span className="pt-photo-img" data-empty="true">
+                <UserRound aria-hidden="true" />
+              </span>
+            )}
+            <div className="pt-photo-side">
+              <Button icon={<ImagePlus aria-hidden="true" />} loading={uploading} onClick={() => fileRef.current?.click()}>
+                {shown.photoUrl ? "Cambia foto" : "Carica foto"}
+              </Button>
+              <p className="pt-hint">JPG, PNG o WEBP, al massimo 5 MB. Si vede in verticale (4:5): meglio a mezzo busto.</p>
+              <input
+                ref={fileRef}
+                type="file"
+                accept={TRAINER_PHOTO_MIME_TYPES.join(",")}
+                hidden
+                onChange={(e) => onPickPhoto(e.target.files?.[0])}
+              />
+            </div>
           </div>
-        </div>
 
-        <div className="trainers-drawer-two">
-          <label className="trainers-drawer-field">
-            <span>Nome</span>
-            <Input value={draft.firstName} maxLength={60} onChange={(e) => set({ firstName: e.target.value })} />
-          </label>
-          <label className="trainers-drawer-field">
-            <span>Cognome</span>
-            <Input value={draft.lastName} maxLength={60} onChange={(e) => set({ lastName: e.target.value })} />
-          </label>
-        </div>
-
-        <label className="trainers-drawer-field">
-          <span>WhatsApp</span>
-          <div className="trainers-drawer-phone">
-            <Input
-              prefix="+39"
-              inputMode="tel"
-              placeholder="338 123 4567"
-              value={draft.whatsappNumber}
-              status={draft.whatsappNumber && !phone ? "error" : undefined}
-              onChange={(e) => set({ whatsappNumber: e.target.value })}
-            />
-            <Button
-              icon={<ExternalLink size={14} />}
-              disabled={!phone}
-              href={phone ? whatsappLink(phone) : undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Prova link
-            </Button>
+          <div className="ui-grid" data-cols="2">
+            <Field label="Nome">
+              <Input value={shown.firstName} maxLength={60} onChange={(e) => set({ firstName: e.target.value })} />
+            </Field>
+            <Field label="Cognome">
+              <Input value={shown.lastName} maxLength={60} onChange={(e) => set({ lastName: e.target.value })} />
+            </Field>
           </div>
-          {draft.whatsappNumber && !phone ? (
-            <small className="trainers-drawer-error">Serve un cellulare italiano (es. 338 123 4567).</small>
+
+          <Field
+            label="WhatsApp"
+            error={shown.whatsappNumber && !phone ? "Serve un cellulare italiano, per esempio 338 123 4567." : undefined}
+          >
+            <div className="pt-phone-field">
+              <Input
+                prefix="+39"
+                inputMode="tel"
+                placeholder="338 123 4567"
+                value={shown.whatsappNumber}
+                invalid={Boolean(shown.whatsappNumber && !phone)}
+                wrapClassName="pt-phone-input"
+                onChange={(e) => set({ whatsappNumber: e.target.value })}
+              />
+              {phone ? (
+                <ButtonLink
+                  href={whatsappLink(phone)}
+                  external
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  icon={<ExternalLink aria-hidden="true" />}
+                >
+                  Prova link
+                </ButtonLink>
+              ) : (
+                <Button icon={<ExternalLink aria-hidden="true" />} disabled>
+                  Prova link
+                </Button>
+              )}
+            </div>
+          </Field>
+
+          <Field
+            label="Bio"
+            aside={`${shown.bio.length} / ${TRAINER_BIO_MAX_LENGTH}`}
+            hint="**testo** in grassetto, ==testo== in rosso, una riga che inizia con «• » diventa un elenco."
+          >
+            <Textarea
+              value={shown.bio}
+              rows={8}
+              maxLength={TRAINER_BIO_MAX_LENGTH}
+              onChange={(e) => set({ bio: e.target.value })}
+            />
+          </Field>
+
+          {shown.bio.trim() ? (
+            <Field label="Anteprima" as="div">
+              <TrainerBio bio={shown.bio} className="pt-bio pt-bio-preview" />
+            </Field>
           ) : null}
-        </label>
 
-        <label className="trainers-drawer-field">
-          <span>
-            Bio <em>· **testo** = grassetto · ==testo== = rosso · riga che inizia con “• ” = elenco</em>
-          </span>
-          <Input.TextArea
-            value={draft.bio}
-            autoSize={{ minRows: 6, maxRows: 14 }}
-            maxLength={TRAINER_BIO_MAX_LENGTH}
-            showCount
-            onChange={(e) => set({ bio: e.target.value })}
-          />
-        </label>
-
-        {draft.bio.trim() ? (
-          <div className="trainers-drawer-preview">
-            <span className="trainers-admin-eyebrow">Anteprima</span>
-            <TrainerBio bio={draft.bio} />
-          </div>
-        ) : null}
-
-        <label className="trainers-drawer-visible">
-          <div>
-            <strong>Visibile</strong>
-            <small>In app e sul sito</small>
-          </div>
-          <Switch checked={draft.isVisible} onChange={(checked) => set({ isVisible: checked })} />
-        </label>
-      </div>
+          <Switch checked={shown.isVisible} onCheckedChange={(checked) => set({ isVisible: checked })}>
+            Visibile nell&apos;app e sul sito
+          </Switch>
+        </div>
+      ) : null}
     </Drawer>
   );
 }

@@ -1,7 +1,7 @@
-import type { CSSProperties } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardList, User } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
+import { EmptyState } from "@/components/ui/status";
 import type { WorkoutTemplateSummary } from "@/lib/services/workout-template-service";
 
 type MemberSchedeListProps = {
@@ -11,38 +11,29 @@ type MemberSchedeListProps = {
 export function MemberSchedeList({ schede }: MemberSchedeListProps) {
   if (schede.length === 0) {
     return (
-      <div className="empty-state schede-empty">
-        <ClipboardList size={28} aria-hidden="true" />
-        <p>Nessuna scheda assegnata.</p>
-        <span>Chiedi al tuo istruttore di assegnartene una.</span>
-      </div>
+      <EmptyState title="Nessuna scheda assegnata">Chiedi al tuo istruttore di assegnartene una.</EmptyState>
     );
   }
 
   return (
-    <ul className="schede-list" role="list">
-      {schede.map((scheda, index) => (
-        <li key={scheda.id} style={{ "--i": index } as CSSProperties}>
-          <Link href={`/schede/${scheda.id}`} className="scheda-card">
-            <span className="scheda-card-stat" aria-hidden="true">
-              <span className="scheda-card-stat-num">{scheda.daysPerWeek}</span>
-              <span className="scheda-card-stat-label">
-                {scheda.daysPerWeek === 1 ? "giorno" : "giorni"}
-              </span>
-            </span>
-
-            <span className="scheda-card-body">
-              <span className="scheda-card-title">{scheda.name}</span>
+    <ul className="ui-rows">
+      {schede.map((scheda) => (
+        <li key={scheda.id}>
+          <Link href={`/schede/${scheda.id}`} className="ui-row sch-member-row">
+            <div className="ui-row-main">
+              <div className="ui-row-title sch-member-title">{scheda.name}</div>
               {scheda.description ? (
-                <span className="scheda-card-desc">{scheda.description}</span>
+                <div className="ui-row-sub" data-wrap="true">
+                  {scheda.description}
+                </div>
               ) : null}
-              <span className="scheda-card-author">
-                <User size={12} aria-hidden="true" />
+              <div className="ui-row-sub">
+                {scheda.daysPerWeek === 1 ? "1 giorno a settimana" : `${scheda.daysPerWeek} giorni a settimana`}
+                {" · "}
                 {`${scheda.createdBy.firstName} ${scheda.createdBy.lastName}`}
-              </span>
-            </span>
-
-            <ChevronRight size={18} aria-hidden="true" className="scheda-card-chevron" />
+              </div>
+            </div>
+            <ChevronRight className="ui-row-chevron" aria-hidden="true" />
           </Link>
         </li>
       ))}

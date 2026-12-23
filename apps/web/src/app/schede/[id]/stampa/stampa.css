@@ -9,11 +9,11 @@
 .stampa-desk {
   min-height: 100dvh;
   padding: 0 16px 48px;
-  background: #dcdce1;
+  background: var(--color-bg);
   color: #000;
 }
 
-/* ── Barra a schermo (non si stampa) ───────────────────────────────────────── */
+/* ── Barra a schermo (non si stampa): componenti del gestionale ───────────── */
 
 .stampa-toolbar {
   position: sticky;
@@ -21,128 +21,16 @@
   z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-2);
   margin: 0 -16px 28px;
-  padding: 12px 20px;
-  background: #0d0d11;
-  border-bottom: 2px solid #df2531;
-  color: #f5f5f7;
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-text);
 }
 
-.stampa-toolbar-format {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.stampa-toolbar-label {
-  margin-right: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #adadb8;
-}
-
-/* Scelta impaginazione: due pulsanti affiancati, quello attivo è pieno. */
-.stampa-seg {
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: transparent;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: #d4d4da;
-  cursor: pointer;
-  transition:
-    background 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
-}
-
-.stampa-seg:hover {
-  border-color: rgba(255, 255, 255, 0.55);
-  color: #fff;
-}
-
-.stampa-seg[aria-pressed="true"] {
-  background: #f5f5f7;
-  border-color: #f5f5f7;
-  color: #0d0d11;
-}
-
-.stampa-seg:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
-}
-
-.stampa-toolbar-actions {
-  display: flex;
-  gap: 10px;
-  margin-left: auto;
-}
-
-.stampa-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 20px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    background 150ms ease,
-    border-color 150ms ease,
-    transform 150ms ease;
-}
-
-.stampa-btn:active {
-  transform: translateY(1px);
-}
-
-.stampa-btn:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
-}
-
-.stampa-btn--primary {
-  min-width: 150px;
-  justify-content: center;
-  background: #df2531;
-  color: #fff;
-}
-
-.stampa-btn--primary:hover {
-  background: #c41f2a;
-}
-
-.stampa-btn--primary:disabled {
-  cursor: progress;
-  background: #8d2a31;
-}
-
-.stampa-btn--ghost {
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #f5f5f7;
-}
-
-a.stampa-btn {
-  text-decoration: none;
-}
-
-.stampa-btn--ghost:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.5);
+.stampa-toolbar-space {
+  flex: 1 1 0;
 }
 
 /* ── Foglio ──────────────────────────────────────────────────────────────────
@@ -571,73 +459,30 @@ a.stampa-btn {
   }
 
   .stampa-toolbar {
-    flex-wrap: nowrap;
-    gap: 10px;
     margin: 0;
-    padding: 10px 12px;
-    padding-top: calc(10px + env(safe-area-inset-top));
+    padding: var(--space-2) var(--space-3);
+    padding-top: calc(var(--space-2) + env(safe-area-inset-top));
   }
 
-  .stampa-toolbar-label,
-  .stampa-seg-hint,
-  .stampa-btn--close .stampa-btn-label {
+  /* I due formati si dividono lo spazio fra «Chiudi» e «PDF». */
+  .stampa-layout {
+    flex: 1 1 0;
+  }
+
+  .stampa-toolbar-space {
     display: none;
   }
 
-  /* I due formati si dividono lo spazio accanto a «Chiudi». */
-  .stampa-toolbar-format {
-    order: 2;
-    flex: 1;
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .stampa-seg {
-    flex: 1;
-    min-height: 44px;
-    padding: 0 8px;
-    font-size: 15px;
-  }
-
-  /* «Chiudi» a sinistra dei formati, «PDF» a destra: le azioni si sciolgono
-     nella barra (il tasto «Stampa» è fisso in basso). */
-  .stampa-toolbar-actions {
-    display: contents;
-  }
-
-  .stampa-btn--close {
-    order: 1;
-  }
-
-  .stampa-btn--pdf {
-    order: 3;
-  }
-
-  .stampa-btn--close {
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-    justify-content: center;
-  }
-
-  .stampa-btn--pdf {
-    min-height: 44px;
-    padding: 0 12px;
-  }
-
   /* «Stampa»: fisso in basso, grande, impossibile da non vedere. */
-  .stampa-btn--primary {
+  .stampa-print {
     position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
     z-index: 11;
-    min-height: 56px;
-    font-size: 18px;
-    border-radius: 14px;
-    box-shadow:
-      0 0 0 6px rgba(255, 255, 255, 0.92),
-      0 10px 28px rgba(0, 0, 0, 0.28);
+    height: 52px;
+    font-size: var(--text-lg);
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.92);
   }
 
   .stampa-sheet {

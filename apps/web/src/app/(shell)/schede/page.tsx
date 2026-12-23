@@ -2,6 +2,7 @@ import { db, UserRole } from "@gestionale/db";
 
 import { MemberSchedeList } from "@/components/dashboard/member-schede-list";
 import { StaffSchedeList } from "@/components/dashboard/staff-schede-list";
+import { Page, PageHeader } from "@/components/ui/page";
 import { requireSessionUser } from "@/lib/session";
 import {
   listTemplatesForStaff,
@@ -21,37 +22,23 @@ export default async function SchedePage() {
     const schede = (await listTemplatesForUser(db, user.id)).filter((s) => s.isAssignedToMe);
 
     return (
-      <main className="profile-shell page-enter">
-          <header className="profile-header">
-            <div>
-              <p className="eyebrow">Allenamento</p>
-              <h1 className="page-title">Le mie schede</h1>
-              <p className="subtitle">Le schede di allenamento assegnate dal tuo istruttore.</p>
-            </div>
-          </header>
-
-          <MemberSchedeList schede={schede} />
-      </main>
+      <Page width="narrow">
+        <PageHeader title="Le mie schede" />
+        <MemberSchedeList schede={schede} />
+      </Page>
     );
   }
 
   const schede = await listTemplatesForStaff(db, { id: user.id, role: user.role });
 
   return (
-    <main className="profile-shell page-enter">
-        <header className="profile-header">
-          <div>
-            <p className="eyebrow">Allenamento</p>
-            <h1 className="page-title">Schede</h1>
-            <p className="subtitle">
-              {user.role === UserRole.ADMIN
-                ? "Tutte le schede della palestra. Aprile o stampale da qui."
-                : "Le tue schede e quelle dei tuoi allievi. Aprile o stampale da qui."}
-            </p>
-          </div>
-        </header>
-
-        <StaffSchedeList schede={schede} />
-    </main>
+    <Page>
+      <PageHeader
+        title="Schede"
+        aside={schede.length > 0 ? String(schede.length) : undefined}
+        lede={user.role === UserRole.ADMIN ? undefined : "Le tue schede e quelle dei tuoi allievi."}
+      />
+      <StaffSchedeList schede={schede} />
+    </Page>
   );
 }

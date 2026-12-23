@@ -12,3 +12,6 @@
 @import "./shell.css";
 @import "./pages/utenti.css";
 @import "./pages/dashboard.css";
+@import "./pages/statistiche.css";
+@import "./pages/trainer.css";
+@import "./pages/schede.css";

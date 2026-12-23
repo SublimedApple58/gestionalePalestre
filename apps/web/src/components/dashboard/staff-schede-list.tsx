@@ -2,8 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardList, Printer, Search } from "lucide-react";
+import { ChevronRight, Printer } from "lucide-react";
 
+import { ButtonLink } from "@/components/ui/button";
+import { SearchInput } from "@/components/ui/inputs";
+import { EmptyState } from "@/components/ui/status";
 import type { StaffSchedaSummary } from "@/lib/services/workout-template-service";
 
 type StaffSchedeListProps = {
@@ -19,7 +22,7 @@ const dateFormatter = new Intl.DateTimeFormat("it-IT", {
 
 function assigneesLabel(count: number): string {
   if (count === 0) {
-    return "Non assegnata";
+    return "non assegnata";
   }
   return count === 1 ? "1 iscritto" : `${count} iscritti`;
 }
@@ -44,69 +47,64 @@ export function StaffSchedeList({ schede }: StaffSchedeListProps) {
   }, [schede, search]);
 
   if (schede.length === 0) {
-    return (
-      <div className="empty-state schede-empty">
-        <ClipboardList size={28} aria-hidden="true" />
-        <p>Nessuna scheda.</p>
-        <span>Le schede si creano dall&apos;app, nella sezione Schede.</span>
-      </div>
-    );
+    return <EmptyState title="Nessuna scheda">Le schede si creano dall&apos;app, nella sezione Schede.</EmptyState>;
   }
 
   return (
-    <div className="staff-schede">
-      <div className="staff-schede-search">
-        <Search size={16} aria-hidden="true" />
-        <input
-          type="search"
+    <>
+      <div className="ui-toolbar">
+        <SearchInput
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onValueChange={setSearch}
+          shortcut="/"
           placeholder="Cerca per nome o istruttore"
           aria-label="Cerca una scheda"
+          wrapClassName="sch-search"
         />
-        <span className="staff-schede-count" aria-live="polite">
-          {visible.length === schede.length
-            ? `${schede.length} schede`
-            : `${visible.length} di ${schede.length}`}
-        </span>
+        {search.trim() ? (
+          <span className="t-subtle sch-found" aria-live="polite">
+            {visible.length === 1 ? "1 scheda" : `${visible.length} schede`}
+          </span>
+        ) : null}
       </div>
 
       {visible.length === 0 ? (
-        <p className="staff-schede-none">Nessuna scheda corrisponde alla ricerca.</p>
+        <EmptyState layout="inline">Nessuna scheda corrisponde alla ricerca.</EmptyState>
       ) : (
-        <ul className="staff-schede-list" role="list">
+        <ul className="ui-rows">
           {visible.map((scheda) => (
-            <li key={scheda.id} className="staff-scheda-row">
-              <Link href={`/schede/${scheda.id}`} className="staff-scheda-main">
-                <span className="staff-scheda-title">{scheda.name}</span>
-                <span className="staff-scheda-meta">
-                  {`${scheda.createdBy.firstName} ${scheda.createdBy.lastName}`}
-                  <span aria-hidden="true"> · </span>
-                  {scheda.daysPerWeek === 1 ? "1 giorno" : `${scheda.daysPerWeek} giorni`}
-                  <span aria-hidden="true"> · </span>
-                  {assigneesLabel(scheda.assigneeCount)}
-                  <span className="staff-scheda-date">
-                    <span aria-hidden="true"> · </span>
-                    {`aggiornata il ${dateFormatter.format(new Date(scheda.updatedAt))}`}
-                  </span>
-                </span>
-                <ChevronRight size={18} aria-hidden="true" className="staff-scheda-chevron" />
+            <li key={scheda.id} className="sch-row">
+              <Link href={`/schede/${scheda.id}`} className="ui-row sch-row-main">
+                <div className="ui-row-main">
+                  <div className="ui-row-title">{scheda.name}</div>
+                  <div className="ui-row-sub">
+                    {`${scheda.createdBy.firstName} ${scheda.createdBy.lastName}`}
+                    {" · "}
+                    {scheda.daysPerWeek === 1 ? "1 giorno" : `${scheda.daysPerWeek} giorni`}
+                    {" · "}
+                    {assigneesLabel(scheda.assigneeCount)}
+                    <span className="sch-row-date">{` · aggiornata il ${dateFormatter.format(new Date(scheda.updatedAt))}`}</span>
+                  </div>
+                </div>
+                <ChevronRight className="ui-row-chevron" aria-hidden="true" />
               </Link>
               {/* Copia senza nome, in una nuova scheda del browser. */}
-              <a
+              <ButtonLink
                 href={`/schede/${scheda.id}/stampa`}
+                external
                 target="_blank"
                 rel="noopener"
-                className="staff-scheda-print"
+                variant="ghost"
+                size="sm"
+                icon={<Printer aria-hidden="true" />}
                 aria-label={`Stampa la scheda ${scheda.name}`}
               >
-                <Printer size={18} aria-hidden="true" />
-                <span>Stampa</span>
-              </a>
+                Stampa
+              </ButtonLink>
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </>
   );
 }
