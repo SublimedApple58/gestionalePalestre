@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, UserPlus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Search, UserPlus } from "lucide-react";
+import { Modal, Button, Input, Typography, Space, Flex } from "antd";
 import { UserRole } from "@gestionale/db";
 
 import { createUserByAdminAction } from "@/app/actions/dashboard-actions";
@@ -10,7 +11,6 @@ import { roleLabel } from "@/lib/roles";
 import { type UserListRow } from "@/lib/services/user-list-service";
 import { isSubscriptionActive, tierLabel } from "@/lib/subscription";
 import {
-  DEFAULT_USER_LIST_PARAMS,
   paginationItems,
   userListQueryString,
   USERS_PAGE_SIZE,
@@ -21,17 +21,12 @@ import {
   type SubscriptionFilter,
   type UserListParams
 } from "@/lib/user-list";
-import { Button } from "@/components/ui/button";
-import { DateRangePicker, type DateRangeShortcut } from "@/components/ui/date-picker";
-import { Dialog } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/field";
-import { PasswordInput, SearchInput } from "@/components/ui/inputs";
-import { Page, PageHeader } from "@/components/ui/page";
-import { Select } from "@/components/ui/select";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { EmptyState, Notice, Status } from "@/components/ui/status";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { AccessDateRange } from "./access-date-range";
 import { UserEditDrawer, type DrawerUserPreview, type DrawerUserRow } from "./user-edit-drawer";
+
+const { Text } = Typography;
 
 type UserManagementProps = {
   /** Le righe della pagina corrente, già filtrate e ordinate dal server. */
@@ -52,9 +47,9 @@ type UserManagementProps = {
 };
 
 const ROLE_OPTIONS = [
-  { value: UserRole.SUBSCRIBER, label: "Iscritto" },
+  { value: UserRole.ADMIN, label: "Admin" },
   { value: UserRole.INSTRUCTOR, label: "Istruttore" },
-  { value: UserRole.ADMIN, label: "Admin" }
+  { value: UserRole.SUBSCRIBER, label: "Iscritto" }
 ];
 
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
@@ -85,39 +80,12 @@ const CERTIFICATE_OPTIONS: { value: CertificateFilter; label: string }[] = [
 
 const DATE_FIELD_OPTIONS: { value: DateField; label: string }[] = [
   { value: "registration", label: "Iscrizione" },
-  { value: "subscriptionEnd", label: "Scadenza abbonamento" },
-  { value: "certificateEnd", label: "Scadenza certificato" }
+  { value: "subscriptionEnd", label: "Scad. abbonamento" },
+  { value: "certificateEnd", label: "Scad. certificato" }
 ];
 
 /** Attesa dopo l'ultimo tasto prima di chiedere la ricerca al server. */
 const SEARCH_DEBOUNCE_MS = 250;
-
-const numberFormat = new Intl.NumberFormat("it-IT", { useGrouping: "always" });
-
-function ymdFromToday(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function monthEdge(end: boolean): string {
-  const now = new Date();
-  const d = new Date(now.getFullYear(), now.getMonth() + (end ? 1 : 0), end ? 0 : 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** Periodi pronti: indietro per le iscrizioni, in avanti per le scadenze. */
-const PAST_SHORTCUTS: DateRangeShortcut[] = [
-  { label: "Ultimi 7 giorni", range: () => ({ from: ymdFromToday(-6), to: ymdFromToday(0) }) },
-  { label: "Ultimi 30 giorni", range: () => ({ from: ymdFromToday(-29), to: ymdFromToday(0) }) },
-  { label: "Questo mese", range: () => ({ from: monthEdge(false), to: ymdFromToday(0) }) }
-];
-
-const FUTURE_SHORTCUTS: DateRangeShortcut[] = [
-  { label: "Prossimi 7 giorni", range: () => ({ from: ymdFromToday(0), to: ymdFromToday(6) }) },
-  { label: "Prossimi 30 giorni", range: () => ({ from: ymdFromToday(0), to: ymdFromToday(29) }) },
-  { label: "Questo mese", range: () => ({ from: monthEdge(false), to: monthEdge(true) }) }
-];
 
 const previewOf = (u: DrawerUserPreview): DrawerUserPreview => ({
   id: u.id,
@@ -151,13 +119,6 @@ export function UserManagement({
     openUser ? previewOf(openUser) : null
   );
   const [showAddModal, setShowAddModal] = useState(false);
-
-  // Un utente in più mentre la finestra è aperta: è stato appena creato, si chiude.
-  const [seenTotal, setSeenTotal] = useState(total);
-  if (total !== seenTotal) {
-    setSeenTotal(total);
-    if (total > seenTotal) setShowAddModal(false);
-  }
 
   // Indirizzi chiesti da qui e non ancora confermati dal server. Se il server
   // arriva con un indirizzo che non abbiamo chiesto noi (indietro/avanti del
@@ -253,260 +214,288 @@ export function UserManagement({
 
   const firstRow = matching === 0 ? 0 : (filters.page - 1) * USERS_PAGE_SIZE + 1;
   const lastRow = Math.min(matching, firstRow + rows.length - 1);
-
-  const hasFilters =
-    filters.association !== "all" ||
-    filters.subscription !== "all" ||
-    filters.certificate !== "all" ||
-    !!filters.dateFrom ||
-    !!filters.dateTo;
-
-  const resetFilters = () => {
-    setSearch("");
-    update({
-      q: "",
-      association: DEFAULT_USER_LIST_PARAMS.association,
-      subscription: DEFAULT_USER_LIST_PARAMS.subscription,
-      certificate: DEFAULT_USER_LIST_PARAMS.certificate,
-      dateFrom: null,
-      dateTo: null
-    });
-  };
+  const numberFormat = new Intl.NumberFormat("it-IT");
 
   return (
     <>
-      <Page width="wide">
-        <PageHeader
-          title="Utenti"
-          aside={
-            <span aria-live="polite">
-              {matching === total
-                ? numberFormat.format(total)
-                : `${numberFormat.format(matching)} di ${numberFormat.format(total)}`}
-            </span>
-          }
-          actions={
-            <Button
-              variant="primary"
-              icon={<UserPlus aria-hidden="true" />}
+      {/* ── Pagina utenti ─────────────────────────────────────────── */}
+      <div className="utenti-page page-enter">
+
+        {/* Header pagina */}
+        <header className="utenti-header">
+          <div className="utenti-header-title">
+            <p className="panel-kicker">Gestione</p>
+            <h1 className="utenti-title">Utenti</h1>
+          </div>
+          <div className="utenti-header-actions">
+            <div className="user-search-wrap">
+              <Search size={15} className="user-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                className="user-search-input"
+                placeholder="Cerca per nome, email o ruolo…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Cerca utente"
+              />
+            </div>
+            <button
+              type="button"
+              className="button button-primary"
               onClick={() => setShowAddModal(true)}
-              data-shortcut-new=""
             >
+              <UserPlus size={16} aria-hidden="true" />
               Aggiungi utente
-            </Button>
-          }
-        />
+            </button>
+          </div>
+        </header>
 
-        {errorMessage ? <Notice tone="bad" className="users-error">{errorMessage}</Notice> : null}
+        {/* Error banner */}
+        {errorMessage && (
+          <p className="error-banner utenti-error-banner">{errorMessage}</p>
+        )}
 
-        <div className="ui-toolbar users-toolbar">
-          <SearchInput
-            wrapClassName="ui-toolbar-grow"
-            value={search}
-            onValueChange={setSearch}
-            placeholder="Cerca per nome, email o ruolo"
-            aria-label="Cerca utente"
-            shortcut="/"
-          />
-          <div className="ui-toolbar-end">
-            <Select
-              variant="quiet"
-              prefix="Ordina:"
-              aria-label="Ordina utenti"
-              options={SORT_OPTIONS}
-              value={filters.sort}
-              onValueChange={(value) => update({ sort: value as SortMode })}
+        {/* Toolbar filtri */}
+        <div className="utenti-filters">
+          <div className="utenti-filter-group">
+            <span className="utenti-filter-label">Ordina</span>
+            <div className="seg" role="group" aria-label="Ordina utenti">
+              {SORT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`seg-btn ${filters.sort === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.sort === opt.value}
+                  onClick={() => update({ sort: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="utenti-filter-group">
+            <span className="utenti-filter-label">Associazione</span>
+            <div className="seg" role="group" aria-label="Filtra per iscrizione associazione">
+              {ASSOCIATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`seg-btn ${filters.association === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.association === opt.value}
+                  onClick={() => update({ association: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="utenti-filter-group">
+            <span className="utenti-filter-label">Abbonamento</span>
+            <div className="seg" role="group" aria-label="Filtra per stato abbonamento">
+              {SUBSCRIPTION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`seg-btn ${filters.subscription === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.subscription === opt.value}
+                  onClick={() => update({ subscription: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="utenti-filter-group">
+            <span className="utenti-filter-label">Certificato</span>
+            <div className="seg" role="group" aria-label="Filtra per stato certificato medico">
+              {CERTIFICATE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`seg-btn ${filters.certificate === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.certificate === opt.value}
+                  onClick={() => update({ certificate: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="utenti-filter-group">
+            <span className="utenti-filter-label">Periodo</span>
+            <div className="seg" role="group" aria-label="Scegli il campo data da filtrare">
+              {DATE_FIELD_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`seg-btn ${filters.dateField === opt.value ? "active" : ""}`}
+                  aria-pressed={filters.dateField === opt.value}
+                  onClick={() => update({ dateField: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <AccessDateRange
+              from={filters.dateFrom}
+              to={filters.dateTo}
+              allowFuture={filters.dateField !== "registration"}
+              onChange={(from, to) => update({ dateFrom: from, dateTo: to })}
             />
           </div>
         </div>
 
-        <div className="ui-toolbar users-filters">
-          <Select
-            variant="quiet"
-            prefix="Abbonamento:"
-            aria-label="Filtra per stato abbonamento"
-            options={SUBSCRIPTION_OPTIONS}
-            value={filters.subscription}
-            active={filters.subscription !== "all"}
-            onValueChange={(value) => update({ subscription: value as SubscriptionFilter })}
-          />
-          <Select
-            variant="quiet"
-            prefix="Certificato:"
-            aria-label="Filtra per stato certificato medico"
-            options={CERTIFICATE_OPTIONS}
-            value={filters.certificate}
-            active={filters.certificate !== "all"}
-            onValueChange={(value) => update({ certificate: value as CertificateFilter })}
-          />
-          <Select
-            variant="quiet"
-            prefix="Associazione:"
-            aria-label="Filtra per iscrizione associazione"
-            options={ASSOCIATION_OPTIONS}
-            value={filters.association}
-            active={filters.association !== "all"}
-            onValueChange={(value) => update({ association: value as AssociationFilter })}
-          />
-          <span className="users-filters-sep" aria-hidden="true" />
-          <Select
-            variant="quiet"
-            prefix="Data di:"
-            aria-label="Scegli la data su cui filtrare il periodo"
-            options={DATE_FIELD_OPTIONS}
-            value={filters.dateField}
-            active={!!filters.dateFrom || !!filters.dateTo}
-            onValueChange={(value) => update({ dateField: value as DateField })}
-          />
-          <DateRangePicker
-            from={filters.dateFrom}
-            to={filters.dateTo}
-            placeholder="Periodo"
-            max={filters.dateField === "registration" ? ymdFromToday(0) : undefined}
-            shortcuts={filters.dateField === "registration" ? PAST_SHORTCUTS : FUTURE_SHORTCUTS}
-            onChange={(from, to) => update({ dateFrom: from, dateTo: to })}
-          />
-          {hasFilters ? (
-            <Button variant="ghost" onClick={resetFilters}>
-              Azzera filtri
-            </Button>
-          ) : null}
+        {/* Meta riga: conteggio utenti */}
+        <div className="utenti-meta" ref={tableTop}>
+          <span className="utenti-meta-count" aria-live="polite">
+            {matching === total
+              ? `${numberFormat.format(total)} utenti`
+              : `${numberFormat.format(matching)} di ${numberFormat.format(total)} utenti`}
+          </span>
         </div>
 
-        {/* Elenco: mentre il server risponde resta al suo posto, attenuato */}
-        <div className="ui-paged" aria-busy={isPending} ref={tableTop}>
-          {rows.length === 0 ? (
-            <EmptyState
-              title="Nessun utente trovato"
-              action={
-                hasFilters || filters.q ? (
-                  <Button onClick={resetFilters}>Azzera ricerca e filtri</Button>
-                ) : undefined
-              }
-            >
-              {hasFilters || filters.q ? "Nessuno corrisponde a ricerca e filtri." : undefined}
-            </EmptyState>
-          ) : (
-            <div className="ui-table-wrap">
-              <table className="ui-table users-table">
-                <thead>
+        {/* Tabella: mentre il server risponde resta al suo posto, attenuata */}
+        <div className={isPending ? "utenti-table-wrap is-pending" : "utenti-table-wrap"} aria-busy={isPending}>
+          <div className="table-wrapper responsive-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Email</th>
+                  <th>Indirizzo</th>
+                  <th>Ruolo</th>
+                  <th>Istruttore</th>
+                  <th>Abbonamento</th>
+                  <th>Documenti</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
                   <tr>
-                    <th>Nome</th>
-                    <th>Abbonamento</th>
-                    <th data-col="extra">Documenti</th>
-                    <th data-col="extra">Istruttore</th>
-                    <th data-col="extra">Ruolo</th>
-                    <th data-col="extra">Indirizzo</th>
+                    <td colSpan={8}>
+                      <div className="empty-state">Nessun utente trovato.</div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {rows.map((user) => (
-                    <tr
-                      key={user.id}
-                      data-interactive="true"
-                      data-selected={drawerUser?.id === user.id ? "true" : undefined}
-                      onClick={() => openDrawer(user)}
-                    >
-                      <td data-col="nome">
-                        <div className="ui-person">
+                ) : (
+                  rows.map((user) => (
+                    <tr key={user.id}>
+                      <td data-label="Nome">
+                        <div className="user-cell">
                           <UserAvatar
                             firstName={user.firstName}
-                            lastName={user.lastName}
                             profilePhotoUrl={profilePhotoUrls[user.id]}
                             size="sm"
                           />
-                          <div className="ui-person-text">
-                            <button
-                              type="button"
-                              className="ui-person-name users-open"
-                              aria-label={`Apri la scheda di ${user.firstName} ${user.lastName}`}
-                            >
-                              {user.firstName} {user.lastName}
-                            </button>
-                            <div className="ui-person-sub">{user.email}</div>
-                          </div>
+                          <span>{`${user.firstName} ${user.lastName}`}</span>
                         </div>
                       </td>
-                      <td data-col="abbonamento" data-nowrap="true">
+
+                      <td data-label="Email">{user.email}</td>
+
+                      <td data-label="Indirizzo">
+                        {user.address ?? <span className="td-empty">—</span>}
+                      </td>
+
+                      <td data-label="Ruolo">
+                        <span className="td-role-badge" data-role={user.role}>
+                          {roleLabel(user.role)}
+                        </span>
+                      </td>
+
+                      <td data-label="Istruttore">
+                        {user.instructorName ?? <span className="td-empty">—</span>}
+                      </td>
+
+                      <td data-label="Abbonamento">
                         <SubscriptionCell subscription={user.subscription} />
                       </td>
-                      <td data-col="extra" data-nowrap="true">
+
+                      <td data-label="Documenti">
                         {user.documents === "complete" ? (
-                          <Status tone="ok">Completi</Status>
+                          <span className="status-badge ok">Completi</span>
                         ) : user.documents === "blocking" ? (
-                          <Status tone="bad" strong>
-                            Bloccante
-                          </Status>
+                          <span className="status-badge missing">Bloccante</span>
                         ) : (
-                          <Status tone="warn">Incompleti</Status>
+                          <span className="status-badge warning">Incompleto</span>
                         )}
                       </td>
-                      <td data-col="extra" data-muted="true">
-                        {user.instructorName ?? <span className="t-subtle">—</span>}
-                      </td>
-                      <td data-col="extra" data-muted={user.role === UserRole.SUBSCRIBER ? "true" : undefined}>
-                        {roleLabel(user.role)}
-                      </td>
-                      <td data-col="extra" data-muted="true" data-truncate="true" className="users-address">
-                        {user.address ?? <span className="t-subtle">—</span>}
+
+                      <td data-label="Azioni" className="td-actions">
+                        <button
+                          type="button"
+                          className="button button-ghost small"
+                          onClick={() => openDrawer(user)}
+                          aria-label={`Modifica ${user.firstName} ${user.lastName}`}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                          Modifica
+                        </button>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        {matching > 0 ? (
-          <nav className="ui-pagination" aria-label="Pagine dell'elenco utenti">
-            <span>
-              {`${numberFormat.format(firstRow)}–${numberFormat.format(lastRow)} di ${numberFormat.format(matching)}`}
-            </span>
-            {pageCount > 1 ? (
-              <div className="ui-pagination-pages">
-                <button
-                  type="button"
-                  className="ui-page-btn"
-                  onClick={() => goToPage(filters.page - 1)}
-                  disabled={filters.page <= 1}
-                  aria-label="Pagina precedente"
-                >
-                  <ChevronLeft aria-hidden="true" />
-                </button>
-                {paginationItems(filters.page, pageCount).map((item, index) =>
-                  item === null ? (
-                    <span key={`gap-${index}`} className="ui-page-gap" aria-hidden="true">
-                      …
-                    </span>
-                  ) : (
-                    <button
-                      key={item}
-                      type="button"
-                      className="ui-page-btn"
-                      onClick={() => goToPage(item)}
-                      aria-label={`Pagina ${item}`}
-                      aria-current={item === filters.page ? "page" : undefined}
-                    >
-                      {item}
-                    </button>
-                  )
-                )}
-                <button
-                  type="button"
-                  className="ui-page-btn"
-                  onClick={() => goToPage(filters.page + 1)}
-                  disabled={filters.page >= pageCount}
-                  aria-label="Pagina successiva"
-                >
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-          </nav>
-        ) : null}
-      </Page>
+        {/* Paginazione */}
+        <nav className="utenti-pagination" aria-label="Pagine dell'elenco utenti">
+          <span className="utenti-pagination-info">
+            {matching === 0
+              ? "Nessun risultato"
+              : `${numberFormat.format(firstRow)}–${numberFormat.format(lastRow)} di ${numberFormat.format(matching)}`}
+          </span>
+          {pageCount > 1 ? (
+            <div className="utenti-pages">
+              <button
+                type="button"
+                className="utenti-page-btn"
+                onClick={() => goToPage(filters.page - 1)}
+                disabled={filters.page <= 1}
+                aria-label="Pagina precedente"
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              {paginationItems(filters.page, pageCount).map((item, index) =>
+                item === null ? (
+                  <span key={`gap-${index}`} className="utenti-page-gap" aria-hidden="true">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    className={item === filters.page ? "utenti-page-btn active" : "utenti-page-btn"}
+                    onClick={() => goToPage(item)}
+                    aria-label={`Pagina ${item}`}
+                    aria-current={item === filters.page ? "page" : undefined}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                className="utenti-page-btn"
+                onClick={() => goToPage(filters.page + 1)}
+                disabled={filters.page >= pageCount}
+                aria-label="Pagina successiva"
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+        </nav>
 
+      </div>
+
+      {/* ── Drawer modifica utente ────────────────────────────────────── */}
       {shown.current && (
         <UserEditDrawer
           // Un'istanza per utente: cambiando iscritto il drawer riparte pulito.
@@ -520,57 +509,129 @@ export function UserManagement({
         />
       )}
 
-      <Dialog
+      {/* ── Modale aggiungi utente ─── */}
+      <Modal
         open={showAddModal}
-        onOpenChange={setShowAddModal}
-        title="Aggiungi utente"
-        size="sm"
-        dismissOnOutside={false}
+        onCancel={() => setShowAddModal(false)}
+        footer={null}
+        title={
+          <div>
+            <Text style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, color: "#f09ca3", display: "block" }}>
+              Nuovo account
+            </Text>
+            <Text style={{ fontSize: 18, fontWeight: 700, color: "white" }}>
+              Aggiungi utente
+            </Text>
+          </div>
+        }
+        centered
+        width={480}
+        className="dark-modal"
+        style={{
+          background:
+            "radial-gradient(ellipse at 20% -10%, rgba(223,37,49,0.18), transparent 45%), radial-gradient(ellipse at 80% 110%, rgba(80,10,20,0.15), transparent 40%), linear-gradient(180deg, rgba(22,22,30,0.99), rgba(10,10,16,0.99))",
+          border: "1px solid rgba(223,37,49,0.28)",
+          boxShadow: "0 0 0 1px rgba(255,255,255,0.06) inset, 0 24px 56px rgba(0,0,0,0.6)"
+        }}
+        styles={{
+          header: {
+            background: "transparent",
+            borderBottom: "1px solid rgba(255,255,255,0.07)",
+            paddingBottom: 16
+          },
+          body: {
+            padding: "16px 24px 24px"
+          }
+        }}
       >
-        <form className="ui-stack" action={createUserByAdminAction}>
-          <div className="ui-grid users-name-grid" data-cols="2">
-            <Field label="Nome">
-              <Input name="firstName" required autoComplete="off" autoFocus />
-            </Field>
-            <Field label="Cognome">
-              <Input name="lastName" required autoComplete="off" />
-            </Field>
-          </div>
-          <Field label="Email">
-            <Input name="email" type="email" required autoComplete="off" />
-          </Field>
-          <Field label="Password" hint="Almeno 8 caratteri.">
-            <PasswordInput name="password" required minLength={8} autoComplete="new-password" />
-          </Field>
-          <Field label="Ruolo" as="div">
-            <Select name="role" aria-label="Ruolo" options={ROLE_OPTIONS} defaultValue={UserRole.SUBSCRIBER} />
-          </Field>
-          <div className="ui-form-actions">
-            <Button onClick={() => setShowAddModal(false)}>Annulla</Button>
-            <SubmitButton>Crea account</SubmitButton>
-          </div>
+        <form action={createUserByAdminAction}>
+          <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+            <Flex gap={12}>
+              <div style={{ flex: 1 }}>
+                <label className="antd-form-label">Nome</label>
+                <Input
+                  name="firstName"
+                  required
+                  autoComplete="off"
+                  className="dark-input"
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label className="antd-form-label">Cognome</label>
+                <Input
+                  name="lastName"
+                  required
+                  autoComplete="off"
+                  className="dark-input"
+                />
+              </div>
+            </Flex>
+            <div>
+              <label className="antd-form-label">Email</label>
+              <Input
+                name="email"
+                type="email"
+                required
+                autoComplete="off"
+                className="dark-input"
+              />
+            </div>
+            <div>
+              <label className="antd-form-label">Password</label>
+              <Input.Password
+                name="password"
+                required
+                minLength={8}
+                className="dark-input"
+              />
+            </div>
+            <CustomSelect
+              name="role"
+              label="Ruolo"
+              options={ROLE_OPTIONS}
+              defaultValue={UserRole.SUBSCRIBER}
+              required
+            />
+            <Flex gap={12} style={{ marginTop: 8 }}>
+              <Button type="primary" htmlType="submit" style={{ flex: 1 }}>
+                Crea account
+              </Button>
+              <Button
+                onClick={() => setShowAddModal(false)}
+                style={{ flex: 1 }}
+              >
+                Annulla
+              </Button>
+            </Flex>
+          </Space>
         </form>
-      </Dialog>
+      </Modal>
     </>
   );
 }
 
 function SubscriptionCell({ subscription }: { subscription: UserListRow["subscription"] }) {
-  if (!subscription) return <span className="t-subtle">—</span>;
+  if (!subscription) return <span className="td-empty">—</span>;
 
   const endStr = new Date(subscription.endsAt).toLocaleDateString("it-IT");
   const startStr = new Date(subscription.startsAt).toLocaleDateString("it-IT");
-  const tier = tierLabel(subscription.tier);
+  const active = isSubscriptionActive(subscription);
   // Non ancora iniziato (startsAt nel futuro): NON è scaduto, è programmato →
   // altrimenti si vedrebbe "scaduto" con una data futura.
   const notStarted = !subscription.deactivatedAt && new Date(subscription.startsAt) > new Date();
 
-  if (subscription.deactivatedAt) return <Status tone="warn">{tier} · disattivato</Status>;
-  if (isSubscriptionActive(subscription)) return <Status tone="ok">{tier} · fino al {endStr}</Status>;
-  if (notStarted) return <Status tone="info">{tier} · dal {startStr}</Status>;
   return (
-    <Status tone="bad" strong>
-      {tier} · scaduto il {endStr}
-    </Status>
+    <span className="td-subscription">
+      <span className="td-subscription-tier">{tierLabel(subscription.tier)}</span>
+      {subscription.deactivatedAt ? (
+        <span className="td-subscription-status deactivated">Disattivato</span>
+      ) : active ? (
+        <span className="td-subscription-date">scade {endStr}</span>
+      ) : notStarted ? (
+        <span className="td-subscription-status pending">Inizia il {startStr}</span>
+      ) : (
+        <span className="td-subscription-status expired">Scaduto il {endStr}</span>
+      )}
+    </span>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, Tag } from "antd";
 import { ExternalLink, Trash2, Upload } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import {
@@ -10,12 +11,7 @@ import {
 } from "@gestionale/db";
 
 import { updateMedicalCertificateExpiryActionState } from "@/app/actions/dashboard-actions";
-import { Button } from "@/components/ui/button";
-import { useConfirm } from "@/components/ui/confirm";
-import { DatePicker, todayYmd } from "@/components/ui/date-picker";
-import { IconButton } from "@/components/ui/icon-button";
-import { Section } from "@/components/ui/page";
-import { Status } from "@/components/ui/status";
+import { CustomCalendar } from "@/components/ui/custom-calendar";
 import { useToast } from "@/components/ui/toast-provider";
 import { daysUntil } from "@/lib/association";
 import { MEDICAL_CERT_EXPIRY_THRESHOLD_DAYS } from "@/lib/medical-certificate";
@@ -29,17 +25,11 @@ function toYmd(date: Date): string {
 }
 
 function MedicalCertExpiryBadge({ expiresAt }: { expiresAt: Date | null }) {
-  if (!expiresAt) return <Status>Scadenza da impostare</Status>;
+  if (!expiresAt) return <Tag color="default">Scadenza da impostare</Tag>;
   const days = daysUntil(new Date(expiresAt));
-  if (days < 0) {
-    return (
-      <Status tone="bad" strong>
-        Certificato scaduto
-      </Status>
-    );
-  }
-  if (days <= MEDICAL_CERT_EXPIRY_THRESHOLD_DAYS) return <Status tone="warn">{`Scade tra ${days} gg`}</Status>;
-  return <Status tone="ok">Valido</Status>;
+  if (days < 0) return <Tag color="error">Certificato scaduto</Tag>;
+  if (days <= MEDICAL_CERT_EXPIRY_THRESHOLD_DAYS) return <Tag color="warning">{`Scade tra ${days} gg`}</Tag>;
+  return <Tag color="success">Valido</Tag>;
 }
 
 /**
@@ -68,21 +58,23 @@ function MedicalCertExpiryEditor({ userId, doc }: { userId: string; doc: UserDoc
         const value = new FormData(e.currentTarget).get("medicalCertificateExpiresAt");
         if (typeof value === "string" && value.trim()) setExpiry(new Date(value));
       }}
-      className="udrawer-expiry"
+      className="user-drawer-form"
+      style={{ marginTop: 4, gap: 8 }}
     >
       <input type="hidden" name="targetUserId" value={userId} />
-      <span className="udrawer-expiry-label">Scadenza</span>
-      <DatePicker
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>Scadenza</span>
+        <MedicalCertExpiryBadge expiresAt={expiry} />
+      </div>
+      <CustomCalendar
         name="medicalCertificateExpiresAt"
-        aria-label="Scadenza certificato"
-        size="sm"
-        className="udrawer-expiry-date"
-        defaultValue={expiry ? toYmd(new Date(expiry)) : todayYmd()}
+        label="Scadenza certificato"
+        hideLabel
+        defaultValue={expiry ? toYmd(new Date(expiry)) : undefined}
       />
-      <Button type="submit" size="sm" loading={pending}>
+      <Button type="primary" htmlType="submit" loading={pending} size="small">
         Salva scadenza
       </Button>
-      <MedicalCertExpiryBadge expiresAt={expiry} />
     </form>
   );
 }
@@ -95,27 +87,23 @@ const SLOTS: { type: DocumentType; side: DocumentSide; label: string }[] = [
   { type: DocumentType.MEDICAL_CERTIFICATE, side: DocumentSide.SINGLE, label: "Certificato medico" }
 ];
 
-function DocumentStatusLabel({ status }: { status: DocumentStatus | undefined }) {
-  if (!status) return <Status>Non caricato</Status>;
+function StatusTag({ status }: { status: DocumentStatus | undefined }) {
+  if (!status) return <Tag color="default">Non caricato</Tag>;
   switch (status) {
     case DocumentStatus.APPROVED:
-      return <Status tone="ok">Approvato</Status>;
+      return <Tag color="success">Approvato</Tag>;
     case DocumentStatus.PENDING_ADMIN_REVIEW:
-      return <Status tone="warn">In revisione</Status>;
+      return <Tag color="warning">In revisione</Tag>;
     case DocumentStatus.AI_PROCESSING:
-      return <Status tone="warn">In elaborazione</Status>;
+      return <Tag color="warning">In elaborazione</Tag>;
     case DocumentStatus.UPLOADED:
-      return <Status tone="info">Caricato</Status>;
+      return <Tag color="processing">Caricato</Tag>;
     case DocumentStatus.REJECTED:
-      return (
-        <Status tone="bad" strong>
-          Rifiutato
-        </Status>
-      );
+      return <Tag color="error">Rifiutato</Tag>;
     case DocumentStatus.NEEDS_REUPLOAD:
-      return <Status tone="warn">Da ricaricare</Status>;
+      return <Tag color="orange">Da ricaricare</Tag>;
     default:
-      return <Status>{status}</Status>;
+      return <Tag>{status}</Tag>;
   }
 }
 
@@ -135,7 +123,6 @@ export function AdminDocumentsTab({
   documents: UserDocument[];
 }) {
   const { addToast } = useToast();
-  const confirm = useConfirm();
   const [docs, setDocs] = useState<UserDocument[]>(documents);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -227,13 +214,7 @@ export function AdminDocumentsTab({
   }
 
   async function remove(doc: UserDocument) {
-    const ok = await confirm({
-      title: "Rimuovere questo documento?",
-      description: "Il file viene eliminato definitivamente.",
-      confirmLabel: "Rimuovi",
-      tone: "danger"
-    });
-    if (!ok) return;
+    if (!window.confirm("Rimuovere definitivamente questo documento?")) return;
     const key = slotKey(doc.type, doc.side);
     setBusyKey(key);
     try {
@@ -253,25 +234,30 @@ export function AdminDocumentsTab({
   }
 
   return (
-    <Section size="sm" title="Documenti">
-      <ul className="ui-rows" data-flush="true">
-        {SLOTS.map((slot) => {
-          const doc = findDoc(slot.type, slot.side);
-          const key = slotKey(slot.type, slot.side);
-          const busy = busyKey === key;
-          return (
-            <li key={key} className="udrawer-doc">
-              <div className="ui-row udrawer-doc-row">
-                <div className="ui-row-main">
-                  <div className="ui-row-title">{slot.label}</div>
-                  <DocumentStatusLabel status={doc?.status} />
+    <div className="drawer-tab-content">
+      <section className="user-drawer-section">
+        <h4 className="user-drawer-section-title">Documenti</h4>
+        <ul className="user-drawer-doc-list">
+          {SLOTS.map((slot) => {
+            const doc = findDoc(slot.type, slot.side);
+            const key = slotKey(slot.type, slot.side);
+            const busy = busyKey === key;
+            return (
+              <li
+                key={key}
+                className="user-drawer-doc-row"
+                style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span className="user-drawer-doc-label">{slot.label}</span>
+                  <StatusTag status={doc?.status} />
                 </div>
-                <div className="ui-row-aside">
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {doc?.storageKey ? (
                     <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={<ExternalLink aria-hidden="true" />}
+                      size="small"
+                      type="text"
+                      icon={<ExternalLink size={12} />}
                       onClick={() => void openDoc(doc.id)}
                       disabled={busy}
                     >
@@ -284,7 +270,7 @@ export function AdminDocumentsTab({
                     }}
                     type="file"
                     accept="image/jpeg,image/png,image/webp,application/pdf"
-                    hidden
+                    style={{ display: "none" }}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) void replace(slot, f);
@@ -292,27 +278,34 @@ export function AdminDocumentsTab({
                     }}
                   />
                   <Button
-                    size="sm"
-                    icon={<Upload aria-hidden="true" />}
+                    size="small"
+                    icon={<Upload size={12} />}
                     onClick={() => fileInputs.current[key]?.click()}
                     loading={busy}
                   >
                     {doc ? "Sostituisci" : "Carica"}
                   </Button>
                   {doc ? (
-                    <IconButton size="sm" label="Rimuovi documento" onClick={() => void remove(doc)} disabled={busy}>
-                      <Trash2 aria-hidden="true" />
-                    </IconButton>
+                    <Button
+                      size="small"
+                      danger
+                      type="text"
+                      icon={<Trash2 size={12} />}
+                      onClick={() => void remove(doc)}
+                      disabled={busy}
+                    >
+                      Rimuovi
+                    </Button>
                   ) : null}
                 </div>
-              </div>
-              {slot.type === DocumentType.MEDICAL_CERTIFICATE && doc ? (
-                <MedicalCertExpiryEditor key={`exp-${doc.id}`} userId={userId} doc={doc} />
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
+                {slot.type === DocumentType.MEDICAL_CERTIFICATE && doc ? (
+                  <MedicalCertExpiryEditor key={`exp-${doc.id}`} userId={userId} doc={doc} />
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
   );
 }

@@ -1,7 +1,15 @@
-import { type InstallmentStatus, type UserDocument } from "@gestionale/db";
+import {
+  ClipboardList,
+  DoorOpen,
+  FileCheck,
+  History
+} from "lucide-react";
+import {
+  type UserDocument,
+  type InstallmentStatus
+} from "@gestionale/db";
 
-import { ArrowLink, Section } from "@/components/ui/page";
-import { EmptyState } from "@/components/ui/status";
+import { openGymDoorAction } from "@/app/actions/dashboard-actions";
 
 import { AccessLogList, type AccessLogRow } from "./access-log-list";
 import { AssociationExpiringSection, type ExpiringAssociationRow } from "./association-expiring-section";
@@ -16,8 +24,6 @@ import { MaskedAccessCode } from "../ui/masked-access-code";
 
 /** Quanti elementi mostrare in anteprima nella home (il resto in "Vedi tutti"). */
 const HOME_PREVIEW = 3;
-/** Ultimi ingressi nella colonna di destra. */
-const ACCESS_PREVIEW = 6;
 
 export type OverdueInstallmentRow = {
   id: string;
@@ -64,10 +70,6 @@ type AdminDashboardProps = {
   lowActivitySubscribers?: LowActivityRow[];
 };
 
-/**
- * Dashboard dell'admin. A sinistra ciò che chiede un'azione, in ordine
- * d'urgenza; a destra il codice personale, i compleanni e gli ultimi ingressi.
- */
 export function AdminDashboard({
   currentUser,
   accessLogs,
@@ -80,65 +82,114 @@ export function AdminDashboard({
   certsToReviewTotal,
   lowActivitySubscribers = []
 }: AdminDashboardProps) {
-  const nothingToDo =
-    certsToReview.length === 0 &&
-    overdueInstallments.length === 0 &&
-    reviewDocuments.length === 0 &&
-    expiringAssociations.length === 0 &&
-    expiringCertificates.length === 0 &&
-    lowActivitySubscribers.length === 0;
+  const totalPending = reviewDocuments.length;
 
   return (
-    <div className="dash-layout">
-      <div className="dash-main">
-        <CertificateReviewHero items={certsToReview} total={certsToReviewTotal} />
+    <div className="dash-content">
+      {/* ── Certificati medici da controllare (in CIMA, salta all'occhio) ── */}
+      <CertificateReviewHero items={certsToReview} total={certsToReviewTotal} />
 
-        {overdueInstallments.length > 0 && (
-          <OverdueInstallmentsSection installments={overdueInstallments} limit={HOME_PREVIEW} href="/rate" />
-        )}
+      {/* ── Banner compleanni (oggi + domani) ────────────────────── */}
+      <BirthdayBanner />
 
-        {reviewDocuments.length > 0 && (
-          <DocumentReviewTable documents={reviewDocuments} limit={HOME_PREVIEW} href="/documenti" />
-        )}
+      {/* ── Quick actions row ────────────────────────────────────── */}
+      <div className="dash-grid-2col">
+        {/* Codice admin */}
+        <MaskedAccessCode code={currentUser.accessCode} title="Codice personale admin" />
 
-        {expiringAssociations.length > 0 && (
-          <AssociationExpiringSection items={expiringAssociations} limit={HOME_PREVIEW} href="/associazioni" />
-        )}
-
-        {expiringCertificates.length > 0 && (
-          <CertificateExpiringSection items={expiringCertificates} limit={HOME_PREVIEW} href="/certificati" />
-        )}
-
-        {lowActivitySubscribers.length > 0 && (
-          <LowActivitySection items={lowActivitySubscribers} days={15} />
-        )}
-
-        {nothingToDo ? (
-          <EmptyState title="Tutto in ordine">Nessuna scadenza, rata o documento in sospeso.</EmptyState>
-        ) : null}
+        {/* Porta palestra */}
+        <div className="dash-card dash-card-accent">
+          <div className="dash-card-header">
+            <DoorOpen size={14} className="dash-card-header-icon" />
+            <div>
+              <p className="dash-card-kicker">Ingresso</p>
+              <h3 className="dash-card-title">Controllo porta</h3>
+            </div>
+          </div>
+          <form action={openGymDoorAction}>
+            <button type="submit" className="button button-primary" style={{ width: "100%" }}>
+              Apri porta palestra
+            </button>
+          </form>
+        </div>
       </div>
 
-      <aside className="dash-aside">
-        <MaskedAccessCode code={currentUser.accessCode} title="Il tuo codice" />
+      {/* ── Rate in sofferenza ───────────────────────────────────── */}
+      {overdueInstallments.length > 0 && (
+        <OverdueInstallmentsSection installments={overdueInstallments} limit={HOME_PREVIEW} href="/rate" />
+      )}
 
-        <BirthdayBanner />
+      {/* ── Associazioni sportive in scadenza ────────────────────── */}
+      {expiringAssociations.length > 0 && (
+        <AssociationExpiringSection items={expiringAssociations} limit={HOME_PREVIEW} href="/associazioni" />
+      )}
 
-        <Section
-          title="Ultimi ingressi"
-          actions={
-            <>
-              <RefreshAccessLogsButton />
-              <ArrowLink href="/accessi">Tutti</ArrowLink>
-            </>
-          }
-        >
-          {accessLogs.length === 0 ? (
-            <EmptyState layout="inline">Nessun ingresso registrato.</EmptyState>
+      {/* ── Certificati medici in scadenza ───────────────────────── */}
+      {expiringCertificates.length > 0 && (
+        <CertificateExpiringSection items={expiringCertificates} limit={HOME_PREVIEW} href="/certificati" />
+      )}
+
+      {/* ── Iscritti poco attivi (nessun ingresso da ≥15 gg) ─────── */}
+      {lowActivitySubscribers.length > 0 && (
+        <LowActivitySection items={lowActivitySubscribers} days={15} />
+      )}
+
+      {/* ── Approvazioni in sospeso ─────────────────────────────── */}
+      <div className="dash-card-full">
+        <div className="dash-card-header">
+          <ClipboardList size={14} className="dash-card-header-icon" />
+          <div>
+            <p className="dash-card-kicker">Richiede attenzione</p>
+            <h3 className="dash-card-title">
+              Approvazioni in sospeso
+              {totalPending > 0 && (
+                <span className="approval-badge">{totalPending}</span>
+              )}
+            </h3>
+          </div>
+        </div>
+
+        {/* Documenti in attesa di revisione */}
+        <div className="dash-subsection">
+          <p className="dash-subsection-label">
+            <FileCheck size={12} className="dash-subsection-icon" />
+            Documenti — in attesa di validazione
+          </p>
+          {reviewDocuments.length === 0 ? (
+            <div className="empty-state">Nessun documento in coda.</div>
           ) : (
-            <AccessLogList logs={accessLogs} profilePhotoUrls={profilePhotoUrls} limit={ACCESS_PREVIEW} compact />
+            <DocumentReviewTable
+              documents={reviewDocuments}
+              embedded
+              limit={HOME_PREVIEW}
+              seeAllHref="/documenti"
+            />
           )}
-        </Section>
-      </aside>
+        </div>
+      </div>
+
+      {/* ── Storico accessi ──────────────────────────────────────── */}
+      <div className="dash-card-full">
+        <div className="dash-card-header">
+          <History size={14} className="dash-card-header-icon" />
+          <div>
+            <p className="dash-card-kicker">Ingressi</p>
+            <h3 className="dash-card-title">Storico accessi recenti</h3>
+          </div>
+          <RefreshAccessLogsButton />
+        </div>
+
+        {accessLogs.length === 0 ? (
+          <div className="empty-state">Nessun ingresso registrato.</div>
+        ) : (
+          <AccessLogList
+            logs={accessLogs}
+            profilePhotoUrls={profilePhotoUrls}
+            limit={HOME_PREVIEW}
+            href="/accessi"
+          />
+        )}
+      </div>
     </div>
   );
 }

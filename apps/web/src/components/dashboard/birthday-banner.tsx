@@ -1,10 +1,10 @@
+import { Cake } from "lucide-react";
+
 import { db } from "@gestionale/db";
 
-import { Section } from "@/components/ui/page";
-
 /**
- * Server component: compleanni di oggi e di domani per la dashboard admin.
- * Se non ce ne sono non compare.
+ * Server component: elenco compleanni di oggi + domani per la dashboard admin.
+ * Se non ci sono compleanni rilevanti nel range, non renderizza nulla (evita banner vuoto).
  *
  * Il filtro mese+giorno è fatto in memoria per semplicità: il numero di iscritti
  * in una palestra non giustifica query su `EXTRACT(MONTH/DAY FROM ...)` con index dedicati.
@@ -26,25 +26,43 @@ export async function BirthdayBanner() {
     return null;
   }
 
-  const names = (list: typeof users) => list.map((u) => `${u.firstName} ${u.lastName}`).join(", ");
-
   return (
-    <Section title="Compleanni">
-      <dl className="ui-facts dash-birthdays" data-flush="true">
+    <section className="birthday-banner" aria-label="Compleanni della palestra">
+      <div className="birthday-banner-icon">
+        <Cake size={20} aria-hidden="true" />
+      </div>
+      <div className="birthday-banner-body">
         {todaysBirthdays.length > 0 ? (
-          <>
-            <dt>Oggi</dt>
-            <dd>{names(todaysBirthdays)}</dd>
-          </>
+          <div className="birthday-banner-row">
+            <span className="birthday-banner-tag today">Oggi</span>
+            <p className="birthday-banner-text">
+              Auguri a{" "}
+              <strong>
+                {todaysBirthdays
+                  .map((u) => `${u.firstName} ${u.lastName}`)
+                  .join(", ")}
+              </strong>
+              . Un messaggio di auguri è sempre un bel gesto.
+            </p>
+          </div>
         ) : null}
+
         {tomorrowsBirthdays.length > 0 ? (
-          <>
-            <dt>Domani</dt>
-            <dd>{names(tomorrowsBirthdays)}</dd>
-          </>
+          <div className="birthday-banner-row">
+            <span className="birthday-banner-tag tomorrow">Domani</span>
+            <p className="birthday-banner-text">
+              Compleann{tomorrowsBirthdays.length === 1 ? "o" : "i"} in arrivo:{" "}
+              <strong>
+                {tomorrowsBirthdays
+                  .map((u) => `${u.firstName} ${u.lastName}`)
+                  .join(", ")}
+              </strong>
+              .
+            </p>
+          </div>
         ) : null}
-      </dl>
-    </Section>
+      </div>
+    </section>
   );
 }
 

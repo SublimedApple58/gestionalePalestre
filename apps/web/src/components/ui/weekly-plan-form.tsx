@@ -1,44 +1,50 @@
 import type { WorkoutPlan } from "@gestionale/db";
 
-import { Field, Input } from "./field";
-import { Section } from "./page";
-import { SubmitButton } from "./submit-button";
-
 type WeeklyPlanFormProps = {
   action: (formData: FormData) => Promise<void>;
   plan: WorkoutPlan | null;
   title?: string;
 };
 
-const DAYS: Array<{ key: keyof WorkoutPlan; label: string; field: string }> = [
-  { key: "monday", label: "Lunedì", field: "monday" },
-  { key: "tuesday", label: "Martedì", field: "tuesday" },
-  { key: "wednesday", label: "Mercoledì", field: "wednesday" },
-  { key: "thursday", label: "Giovedì", field: "thursday" },
-  { key: "friday", label: "Venerdì", field: "friday" },
-  { key: "saturday", label: "Sabato", field: "saturday" },
-  { key: "sunday", label: "Domenica", field: "sunday" }
+const DAYS: Array<{ key: keyof WorkoutPlan; label: string; field: string; badge: string; full?: boolean }> = [
+  { key: "monday",    label: "Lunedì",    field: "monday",    badge: "LUN" },
+  { key: "tuesday",   label: "Martedì",   field: "tuesday",   badge: "MAR" },
+  { key: "wednesday", label: "Mercoledì", field: "wednesday", badge: "MER" },
+  { key: "thursday",  label: "Giovedì",   field: "thursday",  badge: "GIO" },
+  { key: "friday",    label: "Venerdì",   field: "friday",    badge: "VEN" },
+  { key: "saturday",  label: "Sabato",    field: "saturday",  badge: "SAB" },
+  { key: "sunday",    label: "Domenica",  field: "sunday",    badge: "DOM", full: true }
 ];
 
-/** Piano della settimana: un appunto per giorno. */
 export function WeeklyPlanForm({ action, plan, title = "Piano allenamento settimanale" }: WeeklyPlanFormProps) {
   return (
-    <Section title={title}>
-      <form action={action} className="ui-plan">
+    <section className="panel panel-full">
+      <div>
+        <p className="panel-kicker">Allenamento</p>
+        <h3 className="panel-title">{title}</h3>
+      </div>
+
+      <form action={action} className="plan-grid">
         {DAYS.map((day) => (
-          <Field key={day.field} label={day.label}>
-            <Input
+          <label
+            key={day.field}
+            className={`plan-day${day.full ? " plan-day-full" : ""}`}
+          >
+            <span className="plan-day-badge">{day.badge} · {day.label}</span>
+            <input
+              type="text"
               name={day.field}
-              placeholder="Gambe, petto…"
+              className="plan-day-input"
+              placeholder="Es. Gambe, Petto…"
               defaultValue={(plan?.[day.key] as string | null | undefined) ?? ""}
-              autoComplete="off"
             />
-          </Field>
+          </label>
         ))}
-        <div className="ui-form-actions ui-plan-actions">
-          <SubmitButton variant="secondary">Salva piano</SubmitButton>
-        </div>
+
+        <button type="submit" className="button button-primary plan-save">
+          Salva piano
+        </button>
       </form>
-    </Section>
+    </section>
   );
 }

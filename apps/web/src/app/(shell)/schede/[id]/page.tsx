@@ -1,8 +1,9 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { db, UserRole } from "@gestionale/db";
 
 import { MemberSchedaDetail } from "@/components/dashboard/member-scheda-detail";
-import { Page } from "@/components/ui/page";
 import { requireSessionUser } from "@/lib/session";
 import {
   getTemplateDetailForViewer,
@@ -85,12 +86,13 @@ export default async function SchedaDetailPage({
   const photoByExerciseId = await buildPhotoMap(detail);
 
   return (
-    <Page>
-      <MemberSchedaDetail
-        detail={detail}
-        photoByExerciseId={photoByExerciseId}
-        backLabel={isMember ? "Le mie schede" : "Schede"}
-      />
-    </Page>
+    <main className="profile-shell page-enter">
+      <Link href="/schede" className="scheda-back-link">
+        <ChevronLeft size={16} aria-hidden="true" />
+        {isMember ? "Le mie schede" : "Schede"}
+      </Link>
+
+      <MemberSchedaDetail detail={detail} photoByExerciseId={photoByExerciseId} />
+    </main>
   );
 }

@@ -2,32 +2,52 @@
 
 import { useState } from "react";
 
-import { cx } from "@/lib/cx";
-
-type UserAvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
+type UserAvatarSize = "sm" | "md" | "lg";
 
 type UserAvatarProps = {
   firstName: string;
-  lastName?: string | null;
   profilePhotoUrl?: string | null;
   size?: UserAvatarSize;
   className?: string;
   style?: React.CSSProperties;
 };
 
-/** Foto profilo, oppure le iniziali se la foto manca o non si carica. */
-export function UserAvatar({ firstName, lastName, profilePhotoUrl, size = "sm", className, style }: UserAvatarProps) {
+const SIZE_CLASSES: Record<UserAvatarSize, string> = {
+  sm: "user-avatar user-avatar-sm",
+  md: "user-avatar",
+  lg: "user-avatar user-avatar-lg"
+};
+
+export function UserAvatar({
+  firstName,
+  profilePhotoUrl,
+  size = "md",
+  className,
+  style
+}: UserAvatarProps) {
   const [imgError, setImgError] = useState(false);
   const showPhoto = profilePhotoUrl && !imgError;
-  const initials = `${firstName.trim().charAt(0)}${lastName?.trim().charAt(0) ?? ""}`.toUpperCase();
+
+  const sizeClass = SIZE_CLASSES[size];
+  const combinedClass = className ? `${sizeClass} ${className}` : sizeClass;
+
+  if (showPhoto) {
+    return (
+      <span className={combinedClass} style={style}>
+        <img
+          src={profilePhotoUrl}
+          alt={`Foto di ${firstName}`}
+          className="user-avatar-img"
+          onError={() => setImgError(true)}
+          draggable={false}
+        />
+      </span>
+    );
+  }
 
   return (
-    <span className={cx("ui-avatar", className)} data-size={size} style={style}>
-      {showPhoto ? (
-        <img src={profilePhotoUrl} alt="" onError={() => setImgError(true)} draggable={false} loading="lazy" />
-      ) : (
-        <span aria-hidden="true">{initials}</span>
-      )}
+    <span className={combinedClass} style={style}>
+      {firstName.charAt(0).toUpperCase()}
     </span>
   );
 }

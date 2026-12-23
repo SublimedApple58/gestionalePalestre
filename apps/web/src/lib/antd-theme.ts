@@ -61,7 +61,8 @@ export const antdTheme: ThemeConfig = {
     borderRadiusSM: 6,
 
     // ── Typography ──────────────────────────────────────────────────────
-    fontFamily: "var(--font-archivo), 'Helvetica Neue', Helvetica, Arial, sans-serif",
+    fontFamily:
+      "'Open Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     fontSize: 14,
 
     // ── Motion ──────────────────────────────────────────────────────────

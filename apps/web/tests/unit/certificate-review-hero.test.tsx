@@ -35,12 +35,12 @@ describe("CertificateReviewHero", () => {
       />
     );
 
-    expect(screen.getByRole("heading", { name: /Certificati medici da controllare\s*2/ })).toBeInTheDocument();
+    expect(screen.getByText("2 certificati medici da controllare")).toBeInTheDocument();
     expect(screen.getByText("Mara Rossi")).toBeInTheDocument();
     expect(screen.getByText("Luca Bianchi")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Controllato" })).toHaveLength(2);
-    // "Apri" come link all'anteprima firmata
-    const open = screen.getAllByRole("link", { name: /Apri/ });
+    expect(screen.getAllByText("Segna come controllato")).toHaveLength(2);
+    // "Apri certificato" come link all'anteprima firmata
+    const open = screen.getAllByRole("link", { name: /Apri certificato/ });
     expect(open[0]).toHaveAttribute("href", "https://example.test/cert.pdf");
   });
 
@@ -50,9 +50,9 @@ describe("CertificateReviewHero", () => {
     );
     render(<CertificateReviewHero items={items} />);
 
-    expect(screen.getByRole("heading", { name: /Certificati medici da controllare\s*6/ })).toBeInTheDocument();
+    expect(screen.getByText("6 certificati medici da controllare")).toBeInTheDocument();
     // HERO_LIMIT = 4 → 4 righe + "e altri 2"
-    expect(screen.getAllByRole("button", { name: "Controllato" })).toHaveLength(4);
+    expect(screen.getAllByText("Segna come controllato")).toHaveLength(4);
     expect(screen.getByText(/e altri 2 iscritti/)).toBeInTheDocument();
   });
 });

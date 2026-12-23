@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { Drawer, Tabs, Tag, Button, Input, Typography, Space, Flex } from "antd";
 import { Printer } from "lucide-react";
 import {
-  InstallmentPlanStatus,
   InstallmentStatus,
   PaymentProvider,
   PaymentStatus,
@@ -28,24 +28,12 @@ import {
   removeEntryPackageActionState,
   updateAssociationMembershipActionState
 } from "@/app/actions/dashboard-actions";
+import { useToast } from "@/components/ui/toast-provider";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { AdminDocumentsTab } from "@/components/dashboard/admin-documents-tab";
 import { UserAccessLogList } from "@/components/dashboard/user-access-log-list";
 import { UserAuditLogList } from "@/components/dashboard/user-audit-log-list";
 import { UserProfileSection } from "@/components/dashboard/user-profile-section";
-import { Sk, SkStatus } from "@/components/skeletons/sk";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useConfirm } from "@/components/ui/confirm";
-import { DatePicker, todayYmd } from "@/components/ui/date-picker";
-import { Drawer } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/field";
-import { Section } from "@/components/ui/page";
-import { Combobox, Select } from "@/components/ui/select";
-import { EmptyState, Notice, Status, type Tone } from "@/components/ui/status";
-import { Tabs } from "@/components/ui/tabs";
-import { useToast } from "@/components/ui/toast-provider";
-import { Tooltip } from "@/components/ui/tooltip";
-import { UserAvatar } from "@/components/ui/user-avatar";
 import { associationStatus, type AssociationState } from "@/lib/association";
 import { roleLabel } from "@/lib/roles";
 import {
@@ -57,6 +45,11 @@ import {
   subscriptionStatus,
   tierLabel
 } from "@/lib/subscription";
+import { CustomCalendar } from "@/components/ui/custom-calendar";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { Sk, SkPanel, SkStatus } from "@/components/skeletons/sk";
+
+const { Text } = Typography;
 
 export type DrawerUserRow = {
   id: string;
@@ -117,14 +110,15 @@ type UserEditDrawerProps = {
 
 type UserDrawerBodyProps = {
   user: DrawerUserRow;
+  opened: boolean;
   onClose: () => void;
   instructors: UserEditDrawerProps["instructors"];
 };
 
 const ROLE_OPTIONS = [
-  { value: UserRole.SUBSCRIBER, label: "Iscritto" },
+  { value: UserRole.ADMIN, label: "Admin" },
   { value: UserRole.INSTRUCTOR, label: "Istruttore" },
-  { value: UserRole.ADMIN, label: "Admin" }
+  { value: UserRole.SUBSCRIBER, label: "Iscritto" }
 ];
 
 const SUBSCRIPTION_OPTIONS = [
@@ -135,30 +129,45 @@ const SUBSCRIPTION_OPTIONS = [
   { value: SubscriptionTier.BIENNIAL, label: "Biennale" }
 ];
 
-const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: Tone; strong?: boolean }> = {
-  [PaymentStatus.PAID]: { label: "Pagato", tone: "ok" },
-  [PaymentStatus.PENDING]: { label: "In attesa", tone: "info" },
-  [PaymentStatus.AUTHORIZED]: { label: "Autorizzato", tone: "info" },
-  [PaymentStatus.FAILED]: { label: "Fallito", tone: "bad", strong: true },
-  [PaymentStatus.CANCELED]: { label: "Annullato", tone: "neutral" },
-  [PaymentStatus.REFUNDED]: { label: "Rimborsato", tone: "warn" }
+const ROLE_TAG_COLOR: Record<UserRole, string> = {
+  [UserRole.ADMIN]: "red",
+  [UserRole.INSTRUCTOR]: "blue",
+  [UserRole.SUBSCRIBER]: "default"
 };
 
-const INSTALLMENT_STATUS: Record<InstallmentStatus, { label: string; tone: Tone; strong?: boolean }> = {
-  [InstallmentStatus.PAID]: { label: "Pagata", tone: "ok" },
-  [InstallmentStatus.SCHEDULED]: { label: "Programmata", tone: "neutral" },
-  [InstallmentStatus.FAILED]: { label: "Fallita", tone: "bad", strong: true },
-  [InstallmentStatus.REFUNDED]: { label: "Rimborsata", tone: "warn" }
-};
+function PaymentStatusTag({ status }: { status: PaymentStatus }) {
+  switch (status) {
+    case PaymentStatus.PAID:
+      return <Tag color="success">Pagato</Tag>;
+    case PaymentStatus.PENDING:
+      return <Tag color="processing">In attesa</Tag>;
+    case PaymentStatus.AUTHORIZED:
+      return <Tag color="processing">Autorizzato</Tag>;
+    case PaymentStatus.FAILED:
+      return <Tag color="error">Fallito</Tag>;
+    case PaymentStatus.CANCELED:
+      return <Tag color="default">Annullato</Tag>;
+    case PaymentStatus.REFUNDED:
+      return <Tag color="warning">Rimborsato</Tag>;
+    default:
+      return <Tag>{status}</Tag>;
+  }
+}
 
-const PLAN_STATUS: Record<InstallmentPlanStatus, { label: string; tone: Tone }> = {
-  [InstallmentPlanStatus.ACTIVE]: { label: "In corso", tone: "info" },
-  [InstallmentPlanStatus.COMPLETED]: { label: "Completato", tone: "ok" },
-  [InstallmentPlanStatus.DEFAULTED]: { label: "Insoluto", tone: "bad" },
-  [InstallmentPlanStatus.CANCELED]: { label: "Annullato", tone: "neutral" }
-};
-
-const day = (date: Date | string) => new Date(date).toLocaleDateString("it-IT");
+function InstallmentStatusTag({ status }: { status: InstallmentStatus }) {
+  switch (status) {
+    case InstallmentStatus.PAID:
+      return <Tag color="success">Pagata</Tag>;
+    case InstallmentStatus.SCHEDULED:
+      return <Tag color="default">Programmata</Tag>;
+    case InstallmentStatus.FAILED:
+      return <Tag color="error">Fallita</Tag>;
+    case InstallmentStatus.REFUNDED:
+      return <Tag color="warning">Rimborsata</Tag>;
+    default:
+      return <Tag>{status}</Tag>;
+  }
+}
 
 function providerLabel(provider: PaymentProvider): string {
   switch (provider) {
@@ -187,18 +196,14 @@ function toYmd(date: Date): string {
   ].join("-");
 }
 
-function AssociationStatus({ status }: { status: AssociationState }) {
+function AssociationBadge({ status }: { status: AssociationState }) {
   switch (status.kind) {
     case "expired":
-      return (
-        <Status tone="bad" strong>
-          Associazione scaduta
-        </Status>
-      );
+      return <Tag color="error">Scaduta</Tag>;
     case "soon":
-      return <Status tone="warn">{`Associazione: scade tra ${status.days} gg`}</Status>;
+      return <Tag color="warning">{`Scade tra ${status.days} gg`}</Tag>;
     case "valid":
-      return <Status tone="ok">Associazione valida</Status>;
+      return <Tag color="success">Valida</Tag>;
     default:
       return null;
   }
@@ -209,114 +214,54 @@ function AssociationSection({ user }: { user: DrawerUserRow }) {
   useActionToast(result);
   const [member, setMember] = useState(user.associationMember);
 
-  const initialExpiry = user.associationExpiresAt ? toYmd(new Date(user.associationExpiresAt)) : todayYmd();
+  const initialExpiry = user.associationExpiresAt
+    ? toYmd(new Date(user.associationExpiresAt))
+    : undefined;
   const status = associationStatus(
     user.associationMember,
     user.associationExpiresAt ? new Date(user.associationExpiresAt) : null
   );
 
   return (
-    <Section size="sm" title="Associazione sportiva" actions={<AssociationStatus status={status} />}>
-      <form action={action} className="ui-stack udrawer-form">
+    <section className="user-drawer-section user-drawer-section--assoc">
+      <div className="user-drawer-section-head">
+        <h4 className="user-drawer-section-title">Associazione sportiva</h4>
+        <AssociationBadge status={status} />
+      </div>
+      <form action={action} className="user-drawer-form">
         <input type="hidden" name="targetUserId" value={user.id} />
         <input type="hidden" name="associationMember" value={member ? "true" : "false"} />
-        <Checkbox checked={member} onCheckedChange={setMember}>
-          Iscritto ad associazione
-        </Checkbox>
+        <label className="assoc-check">
+          <input
+            type="checkbox"
+            checked={member}
+            onChange={(e) => setMember(e.target.checked)}
+          />
+          <span>Iscritto ad associazione</span>
+        </label>
         {member ? (
-          <Field
-            label="Scadenza iscrizione"
-            as="div"
-            hint="Quando mancano 14 giorni o meno, l'utente compare nell'avviso della dashboard."
-            className="udrawer-reveal"
-          >
-            <DatePicker name="associationExpiresAt" aria-label="Scadenza iscrizione" defaultValue={initialExpiry} />
-          </Field>
+          <div className="assoc-reveal">
+            <CustomCalendar
+              name="associationExpiresAt"
+              label="Scadenza iscrizione"
+              defaultValue={initialExpiry}
+            />
+            <p className="assoc-help">
+              Quando manca poco (entro 14 giorni) l&apos;utente compare nell&apos;avviso in home admin.
+            </p>
+          </div>
         ) : null}
-        <div className="ui-form-actions" data-align="start">
-          <Button type="submit" loading={pending}>
-            Salva iscrizione
-          </Button>
-        </div>
+        <Button type="primary" htmlType="submit" loading={pending} size="small">
+          Salva iscrizione
+        </Button>
       </form>
-    </Section>
+    </section>
   );
 }
 
-function SubscriptionFacts({ user }: { user: DrawerUserRow }) {
-  const sub = user.subscription;
-  const hasPackage = isEntryPackageActive(user.entryPackage) && user.entryPackage;
-
-  if (!sub && !hasPackage) {
-    return <EmptyState layout="inline">Nessun abbonamento attivo.</EmptyState>;
-  }
-
-  const subStatus = sub ? subscriptionStatus(sub) : null;
-  const suspended = sub ? isSuspendedForArrears(sub) : false;
-
-  return (
-    <>
-      <dl className="ui-facts" data-flush="true">
-        {sub ? (
-          <>
-            <dt>Stato</dt>
-            <dd>
-              {subStatus === "deactivated" ? (
-                <Status tone="warn">Disattivato{sub.deactivatedAt ? ` il ${day(sub.deactivatedAt)}` : ""}</Status>
-              ) : subStatus === "active" ? (
-                <Status tone="ok">{tierLabel(sub.tier)} attivo</Status>
-              ) : subStatus === "pending" ? (
-                <Status tone="info">
-                  {tierLabel(sub.tier)} programmato, inizia il {day(sub.startsAt)}
-                </Status>
-              ) : suspended ? (
-                <Status tone="bad" strong>
-                  {tierLabel(sub.tier)} sospeso
-                </Status>
-              ) : (
-                <Status tone="bad" strong>
-                  {tierLabel(sub.tier)} scaduto il {day(sub.endsAt)}
-                </Status>
-              )}
-            </dd>
-            <dt>Periodo</dt>
-            <dd className="udrawer-period">
-              <span className="t-num">
-                {day(sub.startsAt)} → {day(sub.endsAt)}
-              </span>
-              {sub.endsAtManual ? (
-                <Tooltip label="Scadenza impostata a mano dalla reception: nessun ricalcolo automatico la modifica.">
-                  <span className="udrawer-manual" tabIndex={0}>
-                    Scadenza personalizzata
-                  </span>
-                </Tooltip>
-              ) : null}
-            </dd>
-          </>
-        ) : null}
-        {hasPackage ? (
-          <>
-            <dt>Pacchetto ingressi</dt>
-            <dd className="t-num">
-              {hasPackage.remainingEntries} di {hasPackage.totalEntries} rimasti
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      {sub && suspended && sub.arrearsSuspendedAt ? (
-        <Notice tone="warn" className="udrawer-notice">
-          <strong>Accesso sospeso per rata insoluta</strong> dal {day(sub.arrearsSuspendedAt)}. La scadenza reale (
-          {day(sub.endsAt)}) resta salva e torna valida appena la rata viene pagata.
-        </Notice>
-      ) : null}
-    </>
-  );
-}
-
-function UserDrawerBody({ user, onClose, instructors }: UserDrawerBodyProps) {
+function UserDrawerBody({ user, opened, onClose, instructors }: UserDrawerBodyProps) {
   const { addToast } = useToast();
-  const confirm = useConfirm();
-  const [, startDelete] = useTransition();
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
 
   const [roleResult, roleAction, rolePending] = useActionState(changeUserRoleActionState, null);
   const [instrResult, instrAction, instrPending] = useActionState(assignInstructorActionState, null);
@@ -362,18 +307,9 @@ function UserDrawerBody({ user, onClose, instructors }: UserDrawerBodyProps) {
     }
   }, [deleteResult, addToast, onClose]);
 
-  const askDelete = async () => {
-    const ok = await confirm({
-      title: `Eliminare ${user.firstName} ${user.lastName}?`,
-      description: "L'utente viene eliminato definitivamente, con i suoi dati. Non si può annullare.",
-      confirmLabel: "Elimina utente",
-      tone: "danger"
-    });
-    if (!ok) return;
-    const formData = new FormData();
-    formData.set("targetUserId", user.id);
-    startDelete(() => deleteAction(formData));
-  };
+  useEffect(() => {
+    if (!opened) setDeleteConfirm(false);
+  }, [opened]);
 
   const instructorOptions = instructors.map((i) => ({
     value: i.id,
@@ -381,354 +317,456 @@ function UserDrawerBody({ user, onClose, instructors }: UserDrawerBodyProps) {
     details: i.email
   }));
 
-  const isSubscriber = user.role === UserRole.SUBSCRIBER;
-  const packageActive = isEntryPackageActive(user.entryPackage);
-
   const tabItems = [
     {
-      value: "dettagli",
+      key: "dettagli",
       label: "Dettagli",
-      content: (
-        <>
+      children: (
+        <div className="drawer-tab-content">
           <UserProfileSection user={user} />
 
-          <Section size="sm" title="Ruolo">
-            <form action={roleAction} className="ui-inline-form">
+          <section className="user-drawer-section">
+            <h4 className="user-drawer-section-title">Ruolo</h4>
+            <form action={roleAction} className="user-drawer-form">
               <input type="hidden" name="targetUserId" value={user.id} />
-              <Select name="role" aria-label="Ruolo" options={ROLE_OPTIONS} defaultValue={user.role} />
-              <Button type="submit" loading={rolePending}>
+              <CustomSelect
+                name="role"
+                label="Ruolo"
+                hideLabel
+                options={ROLE_OPTIONS}
+                defaultValue={user.role}
+                required
+              />
+              <Button type="primary" htmlType="submit" loading={rolePending} size="small">
                 Salva ruolo
               </Button>
             </form>
-          </Section>
+          </section>
 
-          {isSubscriber && instructors.length > 0 ? (
-            <Section size="sm" title="Istruttore assegnato">
-              <form action={instrAction} className="ui-inline-form">
+          {user.role === UserRole.SUBSCRIBER && instructors.length > 0 && (
+            <section className="user-drawer-section">
+              <h4 className="user-drawer-section-title">Istruttore assegnato</h4>
+              {user.assignedInstructor && (
+                <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", display: "block", marginBottom: 8 }}>
+                  Attuale: {user.assignedInstructor.firstName} {user.assignedInstructor.lastName}
+                </Text>
+              )}
+              <form action={instrAction} className="user-drawer-form">
                 <input type="hidden" name="subscriberId" value={user.id} />
-                <Combobox
+                <CustomSelect
                   name="instructorId"
-                  aria-label="Istruttore"
+                  label="Istruttore"
+                  hideLabel
                   options={instructorOptions}
                   defaultValue={user.assignedInstructorId ?? undefined}
-                  placeholder="Scegli un istruttore"
-                  searchPlaceholder="Cerca istruttore"
+                  placeholder="Cerca istruttore"
+                  searchable
+                  required
                 />
-                <Button type="submit" loading={instrPending}>
+                <Button type="primary" htmlType="submit" loading={instrPending} size="small">
                   Assegna
                 </Button>
               </form>
-            </Section>
-          ) : null}
+            </section>
+          )}
 
           <AssociationSection user={user} />
-
-          <Section size="sm" title="Elimina utente" note="Toglie l'account e tutti i suoi dati. Non si può annullare.">
-            <Button variant="danger" onClick={askDelete} loading={deletePending}>
-              Elimina utente
-            </Button>
-          </Section>
-        </>
+        </div>
       )
     },
     {
-      value: "abbonamento",
+      key: "abbonamento",
       label: "Abbonamento",
-      content: (
-        <>
-          <Section size="sm" title="Stato attuale">
-            <SubscriptionFacts user={user} />
-          </Section>
+      children: (
+        <div className="drawer-tab-content">
+          <section className="user-drawer-section">
+            <h4 className="user-drawer-section-title">Stato attuale</h4>
+            {user.subscription ? (
+              (() => {
+                const subStatus = subscriptionStatus(user.subscription);
+                return (
+                  <div className="user-drawer-sub-current">
+                    {subStatus === "deactivated" ? (
+                      <Tag color="warning">Disattivato</Tag>
+                    ) : subStatus === "active" ? (
+                      <Tag color="success">{tierLabel(user.subscription.tier)} attivo</Tag>
+                    ) : subStatus === "pending" ? (
+                      <Tag color="processing">{tierLabel(user.subscription.tier)} programmato</Tag>
+                    ) : (
+                      <Tag color="error">{tierLabel(user.subscription.tier)} scaduto</Tag>
+                    )}
+                    <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+                      {new Date(user.subscription.startsAt).toLocaleDateString("it-IT")}
+                      {" → "}
+                      {new Date(user.subscription.endsAt).toLocaleDateString("it-IT")}
+                    </Text>
+                    {user.subscription.endsAtManual ? (
+                      <span
+                        className="sub-manual-badge"
+                        title="Scadenza impostata a mano dalla reception: nessun ricalcolo automatico la modifica."
+                      >
+                        Scadenza personalizzata
+                      </span>
+                    ) : null}
+                    {subStatus === "deactivated" && user.subscription.deactivatedAt ? (
+                      <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", display: "block", marginTop: 4 }}>
+                        Disattivato il {new Date(user.subscription.deactivatedAt).toLocaleDateString("it-IT")}
+                      </Text>
+                    ) : subStatus === "pending" ? (
+                      <Text style={{ fontSize: 11, color: "#60a5fa", display: "block", marginTop: 4 }}>
+                        Inizia il {new Date(user.subscription.startsAt).toLocaleDateString("it-IT")}
+                      </Text>
+                    ) : subStatus === "expired" && !isSuspendedForArrears(user.subscription) ? (
+                      <Text style={{ fontSize: 11, color: "#f87171", display: "block", marginTop: 4 }}>
+                        Scaduto il {new Date(user.subscription.endsAt).toLocaleDateString("it-IT")}
+                      </Text>
+                    ) : null}
+                    {isSuspendedForArrears(user.subscription) && user.subscription.arrearsSuspendedAt ? (
+                      <div className="sub-arrears-banner" role="status">
+                        <span>
+                          <strong>Accesso sospeso per rata insoluta</strong> dal{" "}
+                          {new Date(user.subscription.arrearsSuspendedAt).toLocaleDateString("it-IT")}. La
+                          scadenza reale ({new Date(user.subscription.endsAt).toLocaleDateString("it-IT")}) resta
+                          salva e torna valida appena la rata viene pagata.
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })()
+            ) : (
+              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>Nessun abbonamento attivo.</Text>
+            )}
+            {isEntryPackageActive(user.entryPackage) && user.entryPackage ? (
+              <div style={{ marginTop: 8 }}>
+                <Tag color="cyan">
+                  Pacchetto ingressi: {user.entryPackage.remainingEntries}/{user.entryPackage.totalEntries} rimasti
+                </Tag>
+              </div>
+            ) : null}
+          </section>
 
           {user.subscription ? (
-            <Section
-              size="sm"
-              title="Gestione abbonamento"
-              note="Senza scadenza, viene ricalcolata dal piano (una scadenza personalizzata resta com'è)."
-              actions={
-                user.subscription.deactivatedAt ? (
+            <section className="user-drawer-section">
+              <h4 className="user-drawer-section-title">Gestione abbonamento</h4>
+              <Space direction="vertical" size={12} style={{ width: "100%" }}>
+                {user.subscription.deactivatedAt ? (
                   <form action={reactivateAction}>
                     <input type="hidden" name="targetUserId" value={user.id} />
-                    <Button type="submit" variant="inverse" size="sm" loading={reactivatePending}>
+                    <Button
+                      type="primary"
+                      htmlType="submit"
+                      loading={reactivatePending}
+                      size="small"
+                      style={{ background: "#22c55e", borderColor: "#22c55e" }}
+                    >
                       Riattiva abbonamento
                     </Button>
                   </form>
                 ) : (
                   <form action={deactivateAction}>
                     <input type="hidden" name="targetUserId" value={user.id} />
-                    <Button type="submit" variant="danger" size="sm" loading={deactivatePending}>
+                    <Button danger htmlType="submit" loading={deactivatePending} size="small">
                       Disattiva abbonamento
                     </Button>
                   </form>
-                )
-              }
-            >
-              <form action={startDateAction} className="ui-stack udrawer-form">
-                <input type="hidden" name="targetUserId" value={user.id} />
-                <div className="ui-grid udrawer-grid" data-cols="2">
-                  <Field label="Nuovo inizio" as="div">
-                    <DatePicker name="startsAt" aria-label="Nuova data di inizio" defaultValue={todayYmd()} />
-                  </Field>
-                  <Field label="Scadenza" aside="facoltativa" as="div">
-                    <DatePicker name="endsAt" aria-label="Data di scadenza" clearable />
-                  </Field>
-                </div>
-                <div className="ui-form-actions" data-align="start">
-                  <Button type="submit" loading={startDatePending}>
+                )}
+
+                <form action={startDateAction} className="user-drawer-form" style={{ marginTop: 4 }}>
+                  <input type="hidden" name="targetUserId" value={user.id} />
+                  <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", display: "block" }}>
+                    Cambia date dell'abbonamento. Se la scadenza non viene specificata, sara' ricalcolata in base al tier (una scadenza personalizzata resta invariata).
+                  </Text>
+                  <CustomCalendar name="startsAt" label="Nuova data inizio" />
+                  <CustomCalendar name="endsAt" label="Data scadenza (opzionale)" />
+                  <Button htmlType="submit" loading={startDatePending} size="small">
                     Aggiorna date
                   </Button>
-                </div>
-              </form>
-            </Section>
+                </form>
+              </Space>
+            </section>
           ) : null}
 
-          <Section
-            size="sm"
-            title="Assegna abbonamento"
-            note={isSubscriber ? undefined : "Solo gli iscritti possono avere un abbonamento."}
-          >
-            <form action={subAction} className="ui-stack udrawer-form">
-              <input type="hidden" name="targetUserId" value={user.id} />
-              <div className="ui-grid udrawer-grid" data-cols="2">
-                <Field label="Piano" as="div">
-                  <Select
-                    name="tier"
-                    aria-label="Piano"
-                    options={SUBSCRIPTION_OPTIONS}
-                    defaultValue={user.subscription?.tier ?? SubscriptionTier.MONTHLY}
-                    disabled={!isSubscriber}
-                  />
-                </Field>
-                <Field label="Inizio" as="div">
-                  <DatePicker
-                    name="startsAt"
-                    aria-label="Data di inizio"
-                    defaultValue={todayYmd()}
-                    disabled={!isSubscriber}
-                  />
-                </Field>
-              </div>
-              <div className="ui-form-actions" data-align="start">
-                <Button type="submit" loading={subPending} disabled={!isSubscriber}>
-                  Aggiorna abbonamento
-                </Button>
-              </div>
-            </form>
-          </Section>
 
-          <Section
-            size="sm"
-            title="Pacchetto ingressi"
-            note="Per chi non ha l'abbonamento: ingressi a consumo. A zero il codice si disabilita."
-            actions={
-              isSubscriber && !isEligibleForDoorAccess(user.subscription) && packageActive ? (
-                <form action={entryRemoveAction}>
+          <section className="user-drawer-section">
+            <h4 className="user-drawer-section-title">Assegna abbonamento</h4>
+            {user.role !== UserRole.SUBSCRIBER && (
+              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", display: "block", marginBottom: 8 }}>
+                Solo gli iscritti possono avere un abbonamento.
+              </Text>
+            )}
+            <form action={subAction} className="user-drawer-form">
+              <input type="hidden" name="targetUserId" value={user.id} />
+              <CustomSelect
+                name="tier"
+                label="Piano"
+                hideLabel
+                options={SUBSCRIPTION_OPTIONS}
+                defaultValue={user.subscription?.tier ?? SubscriptionTier.MONTHLY}
+                required
+              />
+              <CustomCalendar name="startsAt" label="Data inizio" />
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={subPending}
+                disabled={user.role !== UserRole.SUBSCRIBER}
+                size="small"
+              >
+                Aggiorna abbonamento
+              </Button>
+            </form>
+          </section>
+
+          <section className="user-drawer-section">
+            <h4 className="user-drawer-section-title">Pacchetto ingressi</h4>
+            <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", display: "block", marginBottom: 8 }}>
+              Alternativa all'abbonamento per chi non ce l'ha: N ingressi a consumo. A 0 il codice si disabilita.
+            </Text>
+            {user.role !== UserRole.SUBSCRIBER ? (
+              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", display: "block" }}>
+                Solo gli iscritti possono avere un pacchetto ingressi.
+              </Text>
+            ) : isEligibleForDoorAccess(user.subscription) ? (
+              <Text style={{ fontSize: 12, color: "#f59e0b", display: "block" }}>
+                Questo utente ha un abbonamento attivo. Rimuovilo prima di assegnare un pacchetto ingressi.
+              </Text>
+            ) : (
+              <Space direction="vertical" size={12} style={{ width: "100%" }}>
+                {isEntryPackageActive(user.entryPackage) ? (
+                  <form action={entryRemoveAction}>
+                    <input type="hidden" name="targetUserId" value={user.id} />
+                    <Button danger htmlType="submit" loading={entryRemovePending} size="small">
+                      Rimuovi pacchetto ingressi
+                    </Button>
+                  </form>
+                ) : null}
+                <form action={entryAssignAction} className="user-drawer-form">
                   <input type="hidden" name="targetUserId" value={user.id} />
-                  <Button type="submit" variant="danger" size="sm" loading={entryRemovePending}>
-                    Rimuovi pacchetto
+                  <Input
+                    name="totalEntries"
+                    type="number"
+                    min={1}
+                    max={500}
+                    placeholder="Numero di ingressi (es. 10)"
+                    defaultValue={user.entryPackage?.totalEntries ?? 10}
+                    required
+                  />
+                  <Button type="primary" htmlType="submit" loading={entryAssignPending} size="small">
+                    {isEntryPackageActive(user.entryPackage) ? "Riassegna pacchetto" : "Assegna pacchetto"}
                   </Button>
                 </form>
-              ) : undefined
-            }
-          >
-            {!isSubscriber ? (
-              <EmptyState layout="inline">Solo gli iscritti possono avere un pacchetto ingressi.</EmptyState>
-            ) : isEligibleForDoorAccess(user.subscription) ? (
-              <Notice tone="warn">
-                Questo utente ha un abbonamento attivo. Rimuovilo prima di assegnare un pacchetto ingressi.
-              </Notice>
-            ) : (
-              <form action={entryAssignAction} className="ui-inline-form">
-                <input type="hidden" name="targetUserId" value={user.id} />
-                <Input
-                  name="totalEntries"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={500}
-                  aria-label="Numero di ingressi"
-                  placeholder="10"
-                  suffix="ingressi"
-                  defaultValue={user.entryPackage?.totalEntries ?? 10}
-                  required
-                />
-                <Button type="submit" loading={entryAssignPending}>
-                  {packageActive ? "Riassegna pacchetto" : "Assegna pacchetto"}
-                </Button>
-              </form>
+              </Space>
             )}
-          </Section>
-        </>
+          </section>
+        </div>
       )
     },
     {
-      value: "pagamenti",
+      key: "pagamenti",
       label: "Pagamenti",
-      content: (
-        <>
-          <Section size="sm" title="Storico pagamenti">
+      children: (
+        <div className="drawer-tab-content">
+          <section className="user-drawer-section">
+            <h4 className="user-drawer-section-title">Storico pagamenti</h4>
             {user.payments.length === 0 ? (
-              <EmptyState layout="inline">Nessun pagamento registrato per questo utente.</EmptyState>
+              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+                Nessun pagamento registrato per questo utente.
+              </Text>
             ) : (
-              <ul className="ui-rows" data-flush="true">
-                {user.payments.map((p) => {
-                  const status = PAYMENT_STATUS[p.status];
-                  return (
-                    <li key={p.id} className="ui-row">
-                      <div className="ui-row-main">
-                        <div className="ui-row-title t-num">{formatEuroCents(p.amountCents)}</div>
-                        <div className="ui-row-sub">
-                          {providerLabel(p.provider)} · {tierLabel(p.tier)}
-                        </div>
-                      </div>
-                      <div className="ui-row-aside udrawer-pay-aside">
-                        {status ? (
-                          <Status tone={status.tone} strong={status.strong}>
-                            {status.label}
-                          </Status>
-                        ) : (
-                          <Status>{p.status}</Status>
-                        )}
-                        <span>{day(p.paidAt ?? p.createdAt)}</span>
-                      </div>
-                    </li>
-                  );
-                })}
+              <ul className="user-drawer-payments-list">
+                {user.payments.map((p) => (
+                  <li key={p.id} className="user-drawer-payment-row">
+                    <div className="user-drawer-payment-main">
+                      <span className="user-drawer-payment-amount">
+                        {formatEuroCents(p.amountCents)}
+                      </span>
+                      <span className="user-drawer-payment-meta">
+                        {providerLabel(p.provider)} · {tierLabel(p.tier)}
+                      </span>
+                    </div>
+                    <div className="user-drawer-payment-right">
+                      <PaymentStatusTag status={p.status} />
+                      <span className="user-drawer-payment-date">
+                        {new Date(p.paidAt ?? p.createdAt).toLocaleDateString("it-IT")}
+                      </span>
+                    </div>
+                  </li>
+                ))}
               </ul>
             )}
-          </Section>
+          </section>
 
-          {user.installmentPlans.map((plan) => {
-            const paid = plan.installments.filter((i) => i.status === InstallmentStatus.PAID).length;
-            const planStatus = PLAN_STATUS[plan.status];
-            return (
-              <Section
-                key={plan.id}
-                size="sm"
-                title={`${plan.installmentsCount} rate da ${formatEuroCents(plan.installmentAmountCents)}`}
-                note={`${paid} di ${plan.installmentsCount} pagate · totale ${formatEuroCents(plan.totalAmountCents)}`}
-                actions={planStatus ? <Status tone={planStatus.tone}>{planStatus.label}</Status> : <Status>{plan.status}</Status>}
-              >
-                <ul className="ui-rows udrawer-installments" data-flush="true">
-                  {plan.installments.map((inst) => {
-                    const status = INSTALLMENT_STATUS[inst.status];
-                    return (
-                      <li key={inst.id} className="ui-row">
-                        <span className="udrawer-installment-n t-num">{inst.sequenceNumber}</span>
-                        <span className="ui-row-main t-num">{day(inst.dueAt)}</span>
-                        <span className="t-num">{formatEuroCents(inst.amountCents)}</span>
-                        <span className="udrawer-installment-status">
-                          {status ? (
-                            <Status tone={status.tone} strong={status.strong}>
-                              {status.label}
-                            </Status>
-                          ) : (
-                            <Status>{inst.status}</Status>
-                          )}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Section>
-            );
-          })}
-        </>
-      )
-    },
-    {
-      value: "documenti",
-      label: "Documenti",
-      content: <AdminDocumentsTab userId={user.id} documents={user.documents} />
-    },
-    {
-      value: "schede",
-      label: "Schede",
-      content: (
-        <Section size="sm" title="Schede di allenamento">
-          {user.workoutAssignmentsReceived.length === 0 ? (
-            <EmptyState layout="inline">Nessuna scheda assegnata a questo utente.</EmptyState>
-          ) : (
-            <ul className="ui-rows" data-flush="true">
-              {user.workoutAssignmentsReceived.map(({ template, assignedAt }) => (
-                <li key={template.id} className="ui-row">
-                  <div className="ui-row-main">
-                    <div className="ui-row-title">{template.name}</div>
-                    <div className="ui-row-sub" data-wrap="true">
-                      {template.daysPerWeek === 1
-                        ? "1 giorno a settimana"
-                        : `${template.daysPerWeek} giorni a settimana`}
-                      {" · "}
-                      {template.createdBy.firstName} {template.createdBy.lastName}
-                      {" · assegnata il "}
-                      {day(assignedAt)}
+          {user.installmentPlans.length > 0 && (
+            <section className="user-drawer-section">
+              <h4 className="user-drawer-section-title">Piani rateali</h4>
+              {user.installmentPlans.map((plan) => {
+                const paid = plan.installments.filter(
+                  (i) => i.status === InstallmentStatus.PAID
+                ).length;
+                return (
+                  <div key={plan.id} className="user-drawer-plan">
+                    <div className="user-drawer-plan-header">
+                      <span className="user-drawer-plan-title">
+                        {plan.installmentsCount} rate da{" "}
+                        {formatEuroCents(plan.installmentAmountCents)}
+                      </span>
+                      <Tag color={plan.status === "ACTIVE" ? "processing" : "default"}>
+                        {plan.status}
+                      </Tag>
                     </div>
+                    <div className="user-drawer-plan-progress">
+                      {paid} / {plan.installmentsCount} pagate · totale{" "}
+                      {formatEuroCents(plan.totalAmountCents)}
+                    </div>
+                    <ul className="user-drawer-installment-list">
+                      {plan.installments.map((inst) => (
+                        <li key={inst.id} className="user-drawer-installment-row">
+                          <span className="user-drawer-installment-num">
+                            #{inst.sequenceNumber}
+                          </span>
+                          <span className="user-drawer-installment-date">
+                            {new Date(inst.dueAt).toLocaleDateString("it-IT")}
+                          </span>
+                          <span className="user-drawer-installment-amount">
+                            {formatEuroCents(inst.amountCents)}
+                          </span>
+                          <InstallmentStatusTag status={inst.status} />
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  {/* Vista A4 con le foto degli esercizi, in una nuova scheda del browser. */}
-                  <ButtonLink
-                    href={`/schede/${template.id}/stampa?utente=${user.id}`}
-                    external
-                    target="_blank"
-                    rel="noopener"
-                    size="sm"
-                    icon={<Printer aria-hidden="true" />}
-                  >
-                    Stampa
-                  </ButtonLink>
-                </li>
-              ))}
-            </ul>
+                );
+              })}
+            </section>
           )}
-        </Section>
+        </div>
       )
     },
     {
-      value: "accessi",
-      label: "Accessi",
-      content: <UserAccessLogList userId={user.id} />
+      key: "documenti",
+      label: "Documenti",
+      children: <AdminDocumentsTab userId={user.id} documents={user.documents} />
     },
     {
-      value: "cronologia",
+      key: "schede",
+      label: "Schede",
+      children: (
+        <div className="drawer-tab-content">
+          <section className="user-drawer-section">
+            <h4 className="user-drawer-section-title">Schede di allenamento</h4>
+            {user.workoutAssignmentsReceived.length === 0 ? (
+              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+                Nessuna scheda assegnata a questo utente.
+              </Text>
+            ) : (
+              <ul className="user-drawer-payments-list">
+                {user.workoutAssignmentsReceived.map(({ template, assignedAt }) => (
+                  <li key={template.id} className="user-drawer-payment-row">
+                    <div className="user-drawer-payment-main">
+                      <span className="user-drawer-payment-amount">{template.name}</span>
+                      <span className="user-drawer-payment-meta">
+                        {template.daysPerWeek === 1
+                          ? "1 giorno a settimana"
+                          : `${template.daysPerWeek} giorni a settimana`}
+                        {" · "}
+                        {template.createdBy.firstName} {template.createdBy.lastName}
+                        {" · assegnata il "}
+                        {new Date(assignedAt).toLocaleDateString("it-IT")}
+                      </span>
+                    </div>
+                    {/* Vista A4 con le foto degli esercizi, in una nuova scheda del browser. */}
+                    <a
+                      href={`/schede/${template.id}/stampa?utente=${user.id}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="user-drawer-print-btn"
+                    >
+                      <Printer size={15} aria-hidden="true" />
+                      Stampa
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )
+    },
+    {
+      key: "accessi",
+      label: "Accessi",
+      children: <UserAccessLogList userId={user.id} />
+    },
+    {
+      key: "cronologia",
       label: "Cronologia",
-      content: <UserAuditLogList userId={user.id} />
+      children: <UserAuditLogList userId={user.id} />
     }
   ];
 
   return (
     <>
-      <div className="udrawer-summary">
+      <div className="user-drawer-summary">
         {user.subscription ? (
           isSubscriptionActive(user.subscription) ? (
-            <Status tone="ok">Abbonamento attivo</Status>
+            <Tag color="success">Abbonamento attivo</Tag>
           ) : (
-            <Status>Abbonamento non attivo</Status>
+            <Tag color="default">Abbonamento non attivo</Tag>
           )
         ) : (
-          <Status>Nessun abbonamento</Status>
+          <Tag color="default">Nessun abbonamento</Tag>
         )}
-        <AssociationStatus
+        <AssociationBadge
           status={associationStatus(
             user.associationMember,
             user.associationExpiresAt ? new Date(user.associationExpiresAt) : null
           )}
         />
-        <span className="udrawer-summary-fact">
-          Codice <strong className="t-num">{user.accessCode}</strong>
+        <span className="user-drawer-summary-code">
+          Codice <strong>{user.accessCode}</strong>
         </span>
         {user.phoneNumber ? (
-          <a className="udrawer-summary-fact" href={`tel:${user.phoneNumber.replace(/\s+/g, "")}`}>
-            Tel <strong className="t-num">{user.phoneNumber}</strong>
-          </a>
+          <span className="user-drawer-summary-code">
+            Tel <strong>{user.phoneNumber}</strong>
+          </span>
         ) : null}
       </div>
 
       <Tabs
-        label="Sezioni della scheda utente"
+        defaultActiveKey="dettagli"
         items={tabItems}
-        defaultValue="dettagli"
-        keepMounted
-        className="udrawer-tabs"
+        // 7 tab in 640px: con la spaziatura di default l'ultima finiva nel menu "…".
+        tabBarGutter={16}
+        className="drawer-tabs"
+        style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}
       />
+
+      {/* ── Footer ──────────────────────────────────────────────── */}
+      <div className="user-drawer-footer">
+        {deleteConfirm ? (
+          <div className="user-drawer-footer-confirm">
+            <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }} className="user-drawer-footer-confirm-text">
+              Eliminare definitivamente questo utente?
+            </Text>
+            <div className="user-drawer-footer-confirm-actions">
+              <form action={deleteAction}>
+                <input type="hidden" name="targetUserId" value={user.id} />
+                <Button type="primary" danger htmlType="submit" size="small" loading={deletePending}>
+                  Sì, elimina
+                </Button>
+              </form>
+              <Button size="small" onClick={() => setDeleteConfirm(false)}>
+                Annulla
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button type="text" danger size="small" onClick={() => setDeleteConfirm(true)}>
+            Elimina utente
+          </Button>
+        )}
+      </div>
     </>
   );
 }
@@ -741,32 +779,59 @@ function UserDrawerBody({ user, onClose, instructors }: UserDrawerBodyProps) {
 export function UserEditDrawer({ preview, user, opened, onClose, instructors, profilePhotoUrl }: UserEditDrawerProps) {
   const head = user ?? preview;
 
+  const drawerTitle = (
+    <Flex gap={10} align="center" style={{ minWidth: 0, overflow: "hidden" }}>
+      <UserAvatar
+        firstName={head.firstName}
+        profilePhotoUrl={profilePhotoUrl}
+        size="md"
+        style={{ width: 36, height: 36, fontSize: 15, flexShrink: 0 }}
+      />
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <Text strong style={{ lineHeight: 1.3, color: "white", display: "block", fontSize: 14 }} ellipsis>
+          {head.firstName} {head.lastName}
+        </Text>
+        <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, display: "block" }} ellipsis>{head.email}</Text>
+      </div>
+      <Tag color={ROLE_TAG_COLOR[head.role]} style={{ flexShrink: 0 }}>
+        {roleLabel(head.role)}
+      </Tag>
+    </Flex>
+  );
+
   return (
     <Drawer
       open={opened}
-      onOpenChange={(open) => {
-        if (!open) onClose();
+      onClose={onClose}
+      placement="right"
+      title={drawerTitle}
+      width={640}
+      className="dark-drawer"
+      styles={{
+        wrapper: {
+          boxShadow: "-4px 0 24px rgba(0,0,0,0.5)"
+        },
+        content: {
+          background:
+            "radial-gradient(ellipse at 100% 0%, rgba(223,37,49,0.1), transparent 50%), linear-gradient(180deg,rgba(18,18,26,0.99) 0%,rgba(10,10,16,1) 100%)",
+          borderLeft: "1px solid rgba(223,37,49,0.22)",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden"
+        },
+        header: {
+          background: "transparent",
+          borderBottom: "1px solid rgba(255,255,255,0.07)",
+          padding: "16px 20px"
+        },
+        body: {
+          padding: 0,
+          flex: 1,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column"
+        }
       }}
-      label={`Scheda di ${head.firstName} ${head.lastName}`}
-      size="lg"
-      header={
-        <div className="ui-person udrawer-head">
-          <UserAvatar
-            firstName={head.firstName}
-            lastName={head.lastName}
-            profilePhotoUrl={profilePhotoUrl}
-            size="md"
-          />
-          <div className="ui-person-text">
-            <div className="ui-drawer-title t-truncate">
-              {head.firstName} {head.lastName}
-            </div>
-            <div className="ui-person-sub">
-              {roleLabel(head.role)} · {head.email}
-            </div>
-          </div>
-        </div>
-      }
     >
       {user ? (
         <UserDrawerBody
@@ -774,6 +839,7 @@ export function UserEditDrawer({ preview, user, opened, onClose, instructors, pr
           // inizializzati dai suoi dati partono da quelli giusti.
           key={user.id}
           user={user}
+          opened={opened}
           onClose={onClose}
           instructors={instructors}
         />
@@ -784,31 +850,25 @@ export function UserEditDrawer({ preview, user, opened, onClose, instructors, pr
   );
 }
 
-/** Corpo del drawer mentre il dettaglio arriva: riepilogo, schede, due sezioni. */
+/** Corpo del drawer mentre il dettaglio arriva: riepilogo, tab, due sezioni. */
 function UserDrawerSkeleton() {
   return (
-    <div className="sk-page" aria-busy="true">
+    <div className="user-drawer-skeleton sk-page" aria-busy="true">
       <SkStatus />
-      <div className="udrawer-summary">
-        <Sk w={132} h={14} />
+      <div className="user-drawer-summary">
+        <Sk w={132} h={22} r={6} />
+        <Sk w={96} h={22} r={6} />
         <Sk w={104} h={14} />
-        <Sk w={96} h={14} />
       </div>
-      <div className="udrawer-sk-tabs">
+      <div className="user-drawer-skeleton-tabs">
         {[58, 86, 76, 78, 50, 54, 82].map((w, i) => (
           <Sk key={i} w={w} h={14} />
         ))}
       </div>
-      <div className="udrawer-sk-body">
-        <Sk w={96} h={16} />
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="udrawer-sk-row">
-            <Sk w={110} h={13} />
-            <Sk w={i % 2 === 0 ? 180 : 130} h={13} />
-          </div>
-        ))}
-        <Sk w={64} h={16} style={{ marginTop: 24 }} />
-        <Sk h={36} r={8} />
+      <div className="user-drawer-skeleton-body">
+        <SkPanel h={150} />
+        <SkPanel h={190} />
+        <SkPanel h={120} />
       </div>
     </div>
   );

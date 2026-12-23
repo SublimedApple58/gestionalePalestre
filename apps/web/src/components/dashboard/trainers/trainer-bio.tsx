@@ -8,7 +8,7 @@ export function TrainerBio({ bio, className }: { bio: string; className?: string
   const flushBullets = () => {
     if (bullets.length) {
       out.push(
-        <ul key={`ul-${out.length}`} className="pt-bio-list">
+        <ul key={`ul-${out.length}`} className="trainer-bio-list">
           {bullets}
         </ul>
       );
@@ -18,7 +18,7 @@ export function TrainerBio({ bio, className }: { bio: string; className?: string
   blocks.forEach((block, i) => {
     const content = block.segments.map((s, j) =>
       s.accent ? (
-        <strong key={j} className="pt-bio-accent">
+        <strong key={j} className="trainer-bio-accent">
           {s.text}
         </strong>
       ) : s.bold ? (
@@ -35,5 +35,5 @@ export function TrainerBio({ bio, className }: { bio: string; className?: string
     }
   });
   flushBullets();
-  return <div className={className ?? "pt-bio"}>{out}</div>;
+  return <div className={className ?? "trainer-bio"}>{out}</div>;
 }

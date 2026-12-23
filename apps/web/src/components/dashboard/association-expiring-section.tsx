@@ -1,10 +1,8 @@
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 
-import { Status } from "@/components/ui/status";
 import { daysUntil } from "@/lib/association";
 
-import { DashList } from "./dash-list";
+import { DashSeeAll } from "./dash-see-all";
 
 export type ExpiringAssociationRow = {
   id: string;
@@ -12,6 +10,9 @@ export type ExpiringAssociationRow = {
   lastName: string;
   associationExpiresAt: Date;
 };
+
+const AMBER = "#f59e0b";
+const RED = "#ef4444";
 
 export function AssociationExpiringSection({
   items,
@@ -25,32 +26,52 @@ export function AssociationExpiringSection({
   const visible = typeof limit === "number" ? items.slice(0, limit) : items;
 
   return (
-    <DashList title="Associazioni in scadenza" count={items.length} limit={limit} href={href}>
-      <ul className="ui-rows">
+    <div className="dash-card-full">
+      <div className="dash-card-header">
+        <CalendarClock size={14} className="dash-card-header-icon" style={{ color: AMBER }} />
+        <div>
+          <p className="dash-card-kicker" style={{ color: AMBER }}>Richiede attenzione</p>
+          <h3 className="dash-card-title">
+            Associazioni in scadenza
+            <span className="approval-badge" style={{ background: AMBER }}>{items.length}</span>
+          </h3>
+        </div>
+      </div>
+
+      <ul className="dash-event-list">
         {visible.map((u) => {
           const days = daysUntil(new Date(u.associationExpiresAt));
           const expired = days < 0;
           return (
-            <li key={u.id}>
-              <Link href={`/utenti?utente=${u.id}`} className="ui-row">
-                <div className="ui-row-main">
-                  <div className="ui-row-title">
-                    {u.firstName} {u.lastName}
-                  </div>
-                  <div className="ui-row-sub">
-                    {expired ? "Scaduta il " : "Scade il "}
-                    {new Date(u.associationExpiresAt).toLocaleDateString("it-IT")}
-                  </div>
+            <li key={u.id} className="dash-event-item">
+              <div className="dash-event-info" style={{ flex: 1 }}>
+                <div className="dash-event-name">
+                  {u.firstName} {u.lastName}
                 </div>
-                <Status tone={expired ? "bad" : "warn"} strong>
-                  {expired ? "Scaduta" : days === 0 ? "Oggi" : `Tra ${days} gg`}
-                </Status>
-                <ChevronRight className="ui-row-chevron" aria-hidden="true" />
-              </Link>
+                <p className="dash-event-meta">
+                  {expired ? "Scaduta il " : "Scade il "}
+                  {new Date(u.associationExpiresAt).toLocaleDateString("it-IT")}
+                </p>
+              </div>
+              <span
+                className="status-badge"
+                style={{
+                  flexShrink: 0,
+                  color: expired ? RED : AMBER,
+                  background: expired ? "rgba(239,68,68,0.13)" : "rgba(245,158,11,0.13)",
+                  border: `1px solid ${expired ? "rgba(239,68,68,0.4)" : "rgba(245,158,11,0.4)"}`
+                }}
+              >
+                {expired ? "scaduta" : days === 0 ? "oggi" : `tra ${days} gg`}
+              </span>
             </li>
           );
         })}
       </ul>
-    </DashList>
+
+      {typeof limit === "number" && href && (
+        <DashSeeAll total={items.length} shown={limit} href={href} />
+      )}
+    </div>
   );
 }
