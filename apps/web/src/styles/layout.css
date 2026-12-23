@@ -1,0 +1,595 @@
+/*
+ * Impaginazione delle pagine: contenitore, intestazione, sezioni, tabelle,
+ * elenchi a righe, paginazione, stati vuoti. Le pagine si compongono con
+ * questi pezzi; niente card che fanno solo da cornice.
+ */
+
+/* ── Pagina ────────────────────────────────────────────────────────────── */
+
+.ui-page {
+  width: 100%;
+  max-width: calc(var(--page-max) + var(--page-pad-x) * 2);
+  margin: 0 auto;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
+}
+
+.ui-page[data-width="wide"] {
+  max-width: calc(var(--page-max-wide) + var(--page-pad-x) * 2);
+}
+
+.ui-page[data-width="narrow"] {
+  max-width: calc(760px + var(--page-pad-x) * 2);
+}
+
+.ui-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-8);
+}
+
+.ui-page-header-main {
+  min-width: 0;
+}
+
+.ui-page-back {
+  margin-bottom: var(--space-3);
+}
+
+.ui-page-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Dato accanto al titolo (es. quanti utenti): testo, non etichetta. */
+.ui-page-title-aside {
+  color: var(--color-text-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  font-stretch: var(--stretch-normal);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-page-lede {
+  max-width: 62ch;
+  margin-top: var(--space-2);
+  color: var(--color-text-2);
+}
+
+.ui-page-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ── Sezione ───────────────────────────────────────────────────────────── */
+
+.ui-section + .ui-section {
+  margin-top: var(--space-12);
+}
+
+.ui-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--control-h);
+  margin-bottom: var(--space-2);
+}
+
+.ui-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+.ui-section-count {
+  color: var(--color-text-3);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-section-count[data-tone="bad"] {
+  color: var(--color-brand-text);
+}
+
+.ui-section-note {
+  margin-top: calc(var(--space-1) * -1);
+  margin-bottom: var(--space-3);
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
+
+.ui-section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+/* ── Barra degli strumenti (ricerca e filtri sopra un elenco) ──────────── */
+
+.ui-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.ui-toolbar-grow {
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.ui-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* ── Elenco a righe ────────────────────────────────────────────────────── */
+
+.ui-rows {
+  border-top: 1px solid var(--color-line);
+}
+
+.ui-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-h);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ui-rows[data-flush="true"] {
+  border-top: 0;
+}
+
+.ui-rows[data-flush="true"] > .ui-row:last-child {
+  border-bottom: 0;
+}
+
+/* Riga cliccabile: lo sfondo sborda oltre il testo, che resta allineato. */
+a.ui-row,
+button.ui-row,
+.ui-row[data-interactive="true"] {
+  width: calc(100% + var(--space-3) * 2);
+  margin-inline: calc(var(--space-3) * -1);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+a.ui-row:hover,
+button.ui-row:hover,
+.ui-row[data-interactive="true"]:hover {
+  background: var(--color-fill-1);
+}
+
+.ui-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-row-title {
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-row-sub {
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-row-sub[data-wrap="true"],
+.ui-row-title[data-wrap="true"] {
+  white-space: normal;
+}
+
+.ui-row-aside {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-row-chevron {
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--color-text-3);
+  transition: transform var(--dur) var(--ease);
+}
+
+a.ui-row:hover .ui-row-chevron {
+  transform: translateX(2px);
+  color: var(--color-text-2);
+}
+
+/* ── Tabella ───────────────────────────────────────────────────────────── */
+
+/* La tabella sborda di un padding di cella: il testo resta a filo col titolo. */
+.ui-table-wrap {
+  margin-inline: calc(var(--space-3) * -1);
+  overflow-x: auto;
+}
+
+.ui-table {
+  width: 100%;
+  font-size: var(--text-md);
+}
+
+.ui-table th {
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ui-table td {
+  height: var(--row-h);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: middle;
+}
+
+.ui-table tbody tr {
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.ui-table tbody tr[data-interactive="true"] {
+  cursor: pointer;
+}
+
+.ui-table tbody tr[data-interactive="true"]:hover,
+.ui-table tbody tr[data-selected="true"] {
+  background: var(--color-fill-1);
+}
+
+.ui-table tbody tr[data-interactive="true"]:hover td:first-child,
+.ui-table tbody tr[data-selected="true"] td:first-child {
+  border-top-left-radius: var(--radius-control);
+  border-bottom-left-radius: var(--radius-control);
+}
+
+.ui-table tbody tr[data-interactive="true"]:hover td:last-child,
+.ui-table tbody tr[data-selected="true"] td:last-child {
+  border-top-right-radius: var(--radius-control);
+  border-bottom-right-radius: var(--radius-control);
+}
+
+.ui-table [data-align="right"] {
+  text-align: right;
+}
+
+.ui-table [data-muted="true"] {
+  color: var(--color-text-2);
+}
+
+.ui-table [data-nowrap="true"] {
+  white-space: nowrap;
+}
+
+.ui-table [data-truncate="true"] {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cella «persona»: avatar, nome e riga secondaria. */
+.ui-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ui-person-text {
+  min-width: 0;
+}
+
+.ui-person-name {
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-person-sub {
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Paginazione ───────────────────────────────────────────────────────── */
+
+.ui-paged[aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.ui-paged {
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.ui-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-pagination-pages {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ui-page-btn {
+  display: grid;
+  place-items: center;
+  min-width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-2);
+  font-weight: var(--weight-medium);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+a.ui-page-btn:hover {
+  background: var(--color-fill-2);
+  color: var(--color-text);
+}
+
+.ui-page-btn[aria-current="page"] {
+  background: var(--color-fill-3);
+  color: var(--color-text);
+}
+
+.ui-page-btn[data-disabled="true"] {
+  opacity: 0.35;
+}
+
+.ui-page-btn svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+.ui-page-gap {
+  min-width: 20px;
+  text-align: center;
+}
+
+/* ── Stato vuoto ───────────────────────────────────────────────────────── */
+
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-8) 0;
+  color: var(--color-text-2);
+}
+
+.ui-empty[data-align="center"] {
+  align-items: center;
+  text-align: center;
+  padding: var(--space-16) 0;
+}
+
+.ui-empty > svg {
+  width: 22px;
+  height: 22px;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-3);
+}
+
+.ui-empty-title {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.ui-empty-action {
+  margin-top: var(--space-3);
+}
+
+/* Variante su una riga, dentro una sezione che ha già il suo titolo. */
+.ui-empty[data-inline="true"] {
+  padding: var(--space-4) 0;
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
+
+/* ── Coppie etichetta / valore ─────────────────────────────────────────── */
+
+.ui-facts {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr;
+  border-top: 1px solid var(--color-line);
+}
+
+.ui-facts > dt,
+.ui-facts > dd {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h-lg);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ui-facts > dt {
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+  padding-right: var(--space-4);
+}
+
+.ui-facts > dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-facts[data-flush="true"] {
+  border-top: 0;
+}
+
+.ui-facts[data-flush="true"] > :nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+
+/* ── Numero con etichetta ──────────────────────────────────────────────── */
+
+.ui-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ui-stat-label {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+.ui-stat-value {
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-heavy);
+  font-stretch: var(--stretch-wide);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-stat-value small {
+  margin-left: 2px;
+  font-size: 0.5em;
+  font-weight: var(--weight-bold);
+  letter-spacing: 0;
+  color: var(--color-text-2);
+}
+
+.ui-stat-note {
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
+
+/* ── Griglie di servizio ───────────────────────────────────────────────── */
+
+.ui-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ui-grid[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ui-grid[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ui-grid[data-cols="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ui-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ui-cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ui-divider {
+  height: 1px;
+  border: 0;
+  margin: var(--space-6) 0;
+  background: var(--color-line);
+}
+
+/* Superficie: solo per contenuti che devono davvero staccarsi dal fondo. */
+.ui-surface {
+  padding: var(--space-6);
+  border-radius: var(--radius-surface);
+  background: var(--color-bg-raised);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+@media (max-width: 860px) {
+  .ui-page-header {
+    margin-bottom: var(--space-6);
+  }
+
+  .ui-section + .ui-section {
+    margin-top: var(--space-10);
+  }
+
+  .ui-grid[data-cols="2"],
+  .ui-grid[data-cols="3"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-grid[data-cols="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ui-toolbar-grow {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .ui-facts {
+    grid-template-columns: minmax(96px, 36%) 1fr;
+  }
+
+  .ui-surface {
+    padding: var(--space-4);
+  }
+
+  .ui-pagination {
+    justify-content: center;
+  }
+}

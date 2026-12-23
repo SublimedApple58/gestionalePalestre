@@ -20,7 +20,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const [user, certReviewCount] = await Promise.all([
     db.user.findUnique({
       where: { id: sessionUser.id },
-      select: { firstName: true, role: true }
+      select: { firstName: true, lastName: true, role: true }
     }),
     // Badge sulla voce Dashboard: certificati (ri)caricati e non ancora
     // controllati. Solo admin.
@@ -33,7 +33,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
 
   return (
     <AuthenticatedShell
-      user={{ firstName: user.firstName, role: user.role }}
+      user={{ firstName: user.firstName, lastName: user.lastName, role: user.role }}
       dashboardBadge={user.role === UserRole.ADMIN ? certReviewCount : 0}
     >
       {children}

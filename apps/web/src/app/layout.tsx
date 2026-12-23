@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 
 import { AntdProvider } from "@/components/providers/antd-provider";
-import { ToastProvider } from "@/components/ui/toast-provider";
-import { openSans } from "./fonts";
-import "./globals.css";
+import { UiProviders } from "@/components/providers/ui-providers";
+import { archivo } from "./fonts";
+import "@/styles/index.css";
 
 export const metadata: Metadata = {
   title: "House of Muscle · Gestionale",
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0c12"
+  themeColor: "#0a0a0b"
 };
 
 export default function RootLayout({
@@ -34,10 +34,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="it">
-      <body className={openSans.className}>
+    <html lang="it" className={archivo.variable}>
+      <body>
         <AntdProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <UiProviders>{children}</UiProviders>
         </AntdProvider>
       </body>
     </html>

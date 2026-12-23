@@ -1829,14 +1829,14 @@ p {
   border-radius: var(--radius-md);
 }
 
-table {
+table:not(.ui-table) {
   width: 100%;
   border-collapse: collapse;
   min-width: 800px;
 }
 
-th,
-td {
+table:not(.ui-table) th,
+table:not(.ui-table) td {
   text-align: left;
   padding: 11px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
@@ -1844,7 +1844,7 @@ td {
   font-size: 14px;
 }
 
-th {
+table:not(.ui-table) th {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -1852,15 +1852,15 @@ th {
   background: rgba(255, 255, 255, 0.03);
 }
 
-tbody tr {
+table:not(.ui-table) tbody tr {
   transition: background 150ms ease;
 }
 
-tbody tr:hover {
+table:not(.ui-table) tbody tr:hover {
   background: rgba(255, 255, 255, 0.03);
 }
 
-tbody tr:hover td:first-child {
+table:not(.ui-table) tbody tr:hover td:first-child {
   box-shadow: inset 2px 0 0 rgba(223, 37, 49, 0.45);
 }
 

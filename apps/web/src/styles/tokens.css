@@ -1,0 +1,160 @@
+/*
+ * Token del gestionale House of Muscle.
+ * Ogni colore, misura, raggio, durata usata nell'interfaccia viene da qui.
+ * Nei componenti e nelle pagine non si scrivono esadecimali né pixel di
+ * altezze/raggi: si usa il token.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ── Marchio ─────────────────────────────────────────────────────────── */
+  --color-brand: #df2531;
+  --color-brand-hover: #ea3d48;
+  --color-brand-press: #c41f2a;
+  --color-brand-soft: rgba(223, 37, 49, 0.13);
+  --color-brand-line: rgba(223, 37, 49, 0.42);
+  /* Rosso leggibile come testo su fondo scuro */
+  --color-brand-text: #ff6b73;
+  --color-on-brand: #ffffff;
+
+  /* ── Superfici ───────────────────────────────────────────────────────── */
+  --color-bg: #0a0a0b;
+  --color-bg-raised: #111113;
+  --color-bg-overlay: #161618;
+  --color-bg-inverse: #f4f4f5;
+  --color-fill-1: rgba(255, 255, 255, 0.035);
+  --color-fill-2: rgba(255, 255, 255, 0.065);
+  --color-fill-3: rgba(255, 255, 255, 0.1);
+  --color-fill-4: rgba(255, 255, 255, 0.15);
+  --color-scrim: rgba(0, 0, 0, 0.62);
+
+  /* ── Righe ───────────────────────────────────────────────────────────── */
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.15);
+  --color-focus: rgba(255, 255, 255, 0.86);
+
+  /* ── Testo ───────────────────────────────────────────────────────────── */
+  --color-text: #f4f4f5;
+  --color-text-2: #a9a9b1;
+  --color-text-3: #7b7b84;
+  --color-text-inverse: #0a0a0b;
+
+  /* ── Stati ───────────────────────────────────────────────────────────── */
+  --color-ok: #3ecf8e;
+  --color-ok-soft: rgba(62, 207, 142, 0.13);
+  --color-warn: #f2a93b;
+  --color-warn-soft: rgba(242, 169, 59, 0.13);
+  --color-bad: #ff6b73;
+  --color-bad-soft: rgba(223, 37, 49, 0.13);
+  --color-info: #8ab4ff;
+  --color-info-soft: rgba(138, 180, 255, 0.13);
+
+  /* ── Tipografia ──────────────────────────────────────────────────────── */
+  --font-sans: var(--font-archivo), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+  --text-3xl: 34px;
+  --text-4xl: 46px;
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-heavy: 800;
+
+  /* Larghezza del carattere: i titoli usano la versione larga, come il logo */
+  --stretch-normal: 100%;
+  --stretch-wide: 125%;
+
+  /* ── Spazi ───────────────────────────────────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── Controlli: bottoni, campi, select, segmented hanno le stesse misure ─ */
+  --control-h: 36px;
+  --control-h-sm: 28px;
+  --control-h-lg: 44px;
+  --control-pad: 12px;
+  --control-pad-sm: 9px;
+  --control-pad-lg: 16px;
+  --control-gap: 8px;
+  --row-h: 52px;
+
+  /* ── Raggi ───────────────────────────────────────────────────────────── */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --radius-overlay: 14px;
+  --radius-full: 999px;
+
+  /* ── Icone ───────────────────────────────────────────────────────────── */
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 18px;
+
+  /* ── Ombre (solo per ciò che galleggia) ──────────────────────────────── */
+  --shadow-pop: 0 0 0 1px var(--color-line), 0 10px 28px rgba(0, 0, 0, 0.55);
+  --shadow-overlay: 0 0 0 1px var(--color-line), 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  /* ── Movimento: breve e morbido, senza rimbalzi ──────────────────────── */
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 300ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
+
+  /* ── Impaginazione ───────────────────────────────────────────────────── */
+  --sidebar-w: 236px;
+  --page-max: 1120px;
+  --page-max-wide: 1440px;
+  --page-pad-x: 40px;
+  --page-pad-top: 36px;
+  --page-pad-bottom: 72px;
+  --mobile-header-h: 52px;
+  --bottom-nav-h: 58px;
+  --drawer-w: 560px;
+
+  /* ── Livelli ─────────────────────────────────────────────────────────── */
+  --z-sticky: 20;
+  --z-shell: 40;
+  --z-overlay: 100;
+  --z-pop: 200;
+  --z-toast: 300;
+  --z-gate: 400;
+}
+
+/* Da telefono i controlli crescono per il dito e i margini si stringono. */
+@media (max-width: 860px) {
+  :root {
+    --control-h: 40px;
+    --control-h-sm: 32px;
+    --control-h-lg: 48px;
+    --row-h: 56px;
+    --page-pad-x: 16px;
+    --page-pad-top: 20px;
+    --page-pad-bottom: 32px;
+    --text-3xl: 28px;
+    --text-4xl: 36px;
+    --drawer-w: 100vw;
+  }
+}

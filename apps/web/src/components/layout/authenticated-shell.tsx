@@ -2,20 +2,48 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { BarChart3, ClipboardList, CreditCard, Dumbbell, LayoutDashboard, LogOut, User, Users } from "lucide-react";
-import { Layout, Menu, Button, Drawer, Typography } from "antd";
-import { MenuOutlined } from "@ant-design/icons";
-import { type UserRole } from "@gestionale/db";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition
+} from "react";
+import {
+  BadgeCheck,
+  BarChart3,
+  ChevronsUpDown,
+  ClipboardList,
+  CreditCard,
+  DoorOpen,
+  Dumbbell,
+  FileText,
+  Home,
+  Keyboard,
+  LogOut,
+  Receipt,
+  Search,
+  Stethoscope,
+  User,
+  Users
+} from "lucide-react";
+import { UserRole } from "@gestionale/db";
 
 import { logoutAction } from "@/app/actions/auth-actions";
+import { CommandPalette, type PaletteCommand } from "@/components/layout/command-palette";
+import { type GoShortcut, ShortcutsDialog, useGlobalShortcuts } from "@/components/layout/shortcuts";
+import { ShellRoleProvider } from "@/components/layout/shell-user";
 import { PolicyGate } from "@/components/policies/policy-gate";
 import { SddMandateGate } from "@/components/sdd/sdd-mandate-gate";
-import { ShellRoleProvider } from "@/components/layout/shell-user";
+import { IconButton } from "@/components/ui/icon-button";
+import { Kbd } from "@/components/ui/kbd";
+import { Menu, type MenuItem } from "@/components/ui/menu";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { type AppNavHref, getAppNavigationItems, navHrefForPathname } from "@/lib/navigation";
-
-const { Sider, Header, Content, Footer } = Layout;
-const { Text } = Typography;
+import { roleLabel } from "@/lib/roles";
 
 type AuthenticatedShellProps = {
   children: React.ReactNode;
@@ -24,33 +52,44 @@ type AuthenticatedShellProps = {
    * resta montata tra una sezione e l'altra); il prop serve solo a forzarla.
    */
   currentPath?: AppNavHref;
-  /** Contatore mostrato come badge sulla voce Dashboard (es. certificati da controllare). */
+  /** Contatore accanto alla voce Dashboard (es. certificati da controllare). */
   dashboardBadge?: number;
   user: {
     firstName: string;
+    lastName?: string;
     role: UserRole;
   };
 };
 
-const NAV_ICONS: Record<string, React.ReactNode> = {
-  "/dashboard": <LayoutDashboard size={18} />,
-  "/utenti": <Users size={18} />,
-  "/statistiche": <BarChart3 size={18} />,
-  "/trainer": <Dumbbell size={18} />,
-  "/checkout": <CreditCard size={18} />,
-  "/schede": <ClipboardList size={18} />,
-  "/profilo": <User size={18} />
+const NAV_ICONS: Record<AppNavHref, typeof Home> = {
+  "/dashboard": Home,
+  "/utenti": Users,
+  "/statistiche": BarChart3,
+  "/trainer": Dumbbell,
+  "/checkout": CreditCard,
+  "/schede": ClipboardList,
+  "/profilo": User
 };
 
-const BOTTOM_NAV_ICONS: Record<string, React.ReactNode> = {
-  "/dashboard": <LayoutDashboard size={22} />,
-  "/utenti": <Users size={22} />,
-  "/statistiche": <BarChart3 size={22} />,
-  "/trainer": <Dumbbell size={22} />,
-  "/checkout": <CreditCard size={22} />,
-  "/schede": <ClipboardList size={22} />,
-  "/profilo": <User size={22} />
+/** Lettera dopo «G» per saltare a una sezione. */
+const GO_KEYS: Record<AppNavHref, string> = {
+  "/dashboard": "d",
+  "/utenti": "u",
+  "/schede": "s",
+  "/statistiche": "t",
+  "/trainer": "p",
+  "/checkout": "a",
+  "/profilo": "i"
 };
+
+/** Pagine dell'admin senza voce propria: si raggiungono dalla ricerca rapida. */
+const ADMIN_EXTRA_PAGES: Array<{ href: string; label: string; icon: typeof Home; keywords: string }> = [
+  { href: "/accessi", label: "Accessi", icon: DoorOpen, keywords: "ingressi storico porta tastierino" },
+  { href: "/rate", label: "Rate in sofferenza", icon: Receipt, keywords: "pagamenti insoluti addebiti" },
+  { href: "/certificati", label: "Certificati medici", icon: Stethoscope, keywords: "scadenza certificato" },
+  { href: "/documenti", label: "Documenti da approvare", icon: FileText, keywords: "approvazioni revisione" },
+  { href: "/associazioni", label: "Associazioni in scadenza", icon: BadgeCheck, keywords: "tessera associazione" }
+];
 
 /**
  * Al cambio di sezione la pagina nuova parte dall'alto. Con la cornice in un
@@ -89,206 +128,224 @@ function useScrollTopOnSectionChange(pathname: string) {
   }, [pathname]);
 }
 
+const subscribeNever = () => () => {};
+
+function Brand() {
+  return (
+    <Link href="/dashboard" className="shell-brand" aria-label="House of Muscle, vai alla dashboard">
+      <img src="/logo.jpeg" alt="" className="shell-brand-mark" width={32} height={32} />
+      <span className="shell-brand-name" aria-hidden="true">
+        House <b>of</b> Muscle
+      </span>
+    </Link>
+  );
+}
+
 export function AuthenticatedShell({
   children,
   currentPath: forcedPath,
   dashboardBadge = 0,
   user
 }: AuthenticatedShellProps) {
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const pathname = usePathname();
   useScrollTopOnSectionChange(pathname);
   const currentPath = forcedPath ?? navHrefForPathname(pathname);
-  const navItems = getAppNavigationItems(currentPath, user.role);
+  const navItems = useMemo(() => getAppNavigationItems(currentPath, user.role), [currentPath, user.role]);
 
-  const badgeFor = (href: string): number => (href === "/dashboard" ? dashboardBadge : 0);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  // Sul server (e al primo disegno) si assume il Mac: il tasto mostrato è ⌘.
+  const isMac = useSyncExternalStore(
+    subscribeNever,
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => true
+  );
+  const [, startLogout] = useTransition();
 
-  const menuItems = navItems.map((item) => {
-    const count = badgeFor(item.href);
-    return {
-      key: item.href,
-      icon: NAV_ICONS[item.href],
-      label: (
-        <Link href={item.href} onClick={() => setMobileDrawerOpen(false)} className="nav-link-with-badge">
-          <span>{item.label}</span>
-          {count > 0 && (
-            <span className="nav-badge" aria-label={`${count} da controllare`}>
-              {count > 99 ? "99+" : count}
-            </span>
-          )}
-        </Link>
-      )
-    };
-  });
-
-  const sidebarContent = (
-    <>
-      {/* Brand */}
-      <div className="sidebar-brand">
-        <span className="sidebar-brand-mark" aria-hidden="true">
-          <img src="/logo.jpeg" alt="" className="sidebar-brand-mark-logo" />
-        </span>
-        <div>
-          <Text className="sidebar-brand-kicker">Gestionale Palestre</Text>
-          <Text className="sidebar-brand-title">HOUSE OF MUSCLE</Text>
-        </div>
-      </div>
-
-      {/* Navigation */}
-      <Menu
-        mode="inline"
-        theme="dark"
-        selectedKeys={[currentPath]}
-        items={menuItems}
-        className="sidebar-menu"
-        style={{ background: "transparent", border: "none", flex: 1 }}
-      />
-
-      {/* Footer */}
-      <div className="sidebar-footer">
-        <Text className="sidebar-session-text">
-          Sessione attiva · {user.firstName}
-        </Text>
-        <form action={logoutAction} style={{ width: "100%" }}>
-          <button
-            type="submit"
-            className="button button-ghost"
-            style={{ width: "100%", justifyContent: "center" }}
-          >
-            Esci
-          </button>
-        </form>
-      </div>
-    </>
+  const goShortcuts = useMemo<GoShortcut[]>(
+    () => navItems.map((item) => ({ key: GO_KEYS[item.href], label: item.label, href: item.href })),
+    [navItems]
   );
 
+  const togglePalette = useCallback(() => setPaletteOpen((open) => !open), []);
+  const openHelp = useCallback(() => setHelpOpen(true), []);
+  useGlobalShortcuts({ go: goShortcuts, onPalette: togglePalette, onHelp: openHelp });
+
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const list: PaletteCommand[] = navItems.map((item) => {
+      const Icon = NAV_ICONS[item.href];
+      return {
+        id: `nav-${item.href}`,
+        label: item.label,
+        hint: `G ${GO_KEYS[item.href].toUpperCase()}`,
+        icon: <Icon aria-hidden="true" />,
+        href: item.href
+      };
+    });
+    if (user.role === UserRole.ADMIN) {
+      for (const page of ADMIN_EXTRA_PAGES) {
+        list.push({
+          id: `page-${page.href}`,
+          label: page.label,
+          keywords: page.keywords,
+          icon: <page.icon aria-hidden="true" />,
+          href: page.href
+        });
+      }
+    }
+    return list;
+  }, [navItems, user.role]);
+
+  // Il segno rosso scorre fino alla voce attiva.
+  const navRef = useRef<HTMLElement | null>(null);
+  const [navReady, setNavReady] = useState(false);
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active) return;
+    nav.style.setProperty("--nav-y", `${active.offsetTop}px`);
+    const frame = requestAnimationFrame(() => setNavReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [currentPath, navItems.length]);
+
+  const badgeFor = (href: string): number => (href === "/dashboard" ? dashboardBadge : 0);
+  const fullName = user.lastName ? `${user.firstName} ${user.lastName}` : user.firstName;
+
+  const userMenu: MenuItem[] = [
+    { type: "label", label: `${fullName} · ${roleLabel(user.role)}` },
+    {
+      label: "Scorciatoie da tastiera",
+      icon: <Keyboard aria-hidden="true" />,
+      shortcut: "?",
+      onSelect: () => setHelpOpen(true)
+    },
+    { type: "separator" },
+    {
+      label: "Esci",
+      icon: <LogOut aria-hidden="true" />,
+      onSelect: () => startLogout(() => logoutAction())
+    }
+  ];
+
   return (
-    <Layout style={{ minHeight: "100vh" }}>
+    <div className="shell">
       {/* Gate bloccante mandato SEPA SDD (abbonati a rate esistenti) */}
       <SddMandateGate />
 
       {/* Gate bloccante generico multi-step: policy/regolamenti obbligatori (tutti i ruoli) */}
       <PolicyGate />
 
-      {/* ── Desktop sidebar ──────────────────────────────── */}
-      <Sider
-        width={288}
-        className="app-sider"
-        trigger={null}
-        style={{
-          position: "fixed",
-          left: 0,
-          top: 0,
-          bottom: 0,
-          zIndex: 100,
-          display: "flex",
-          flexDirection: "column",
-          borderRight: "1px solid rgba(223,37,49,0.28)",
-          background:
-            "radial-gradient(circle at 10% -4%, rgba(223,37,49,0.28), transparent 35%), linear-gradient(180deg, rgba(15,15,22,0.98), rgba(8,8,12,0.98))",
-          backdropFilter: "blur(6px)",
-          boxShadow: "inset -1px 0 0 rgba(255,255,255,0.05)",
-          overflow: "auto"
-        }}
-      >
-        {sidebarContent}
-      </Sider>
+      {/* ── Da computer: colonna fissa a sinistra ───────────────────────── */}
+      <aside className="shell-side">
+        <Brand />
 
-      {/* ── Mobile header ────────────────────────────────── */}
-      <Header className="app-mobile-header">
-        <div className="mobile-header-left">
-          <Button
-            type="text"
-            icon={<MenuOutlined style={{ color: "white", fontSize: 18 }} />}
-            onClick={() => setMobileDrawerOpen(true)}
-            aria-label="Toggle navigazione"
-            className="mobile-burger"
-          />
-          <div className="mobile-header-brand">
-            <span className="sidebar-brand-mark sidebar-brand-mark-small" aria-hidden="true">
-              <img src="/logo.jpeg" alt="" className="sidebar-brand-mark-logo" />
-            </span>
-            <Text strong style={{ color: "white", fontSize: 13, letterSpacing: "0.06em" }}>
-              HOUSE OF MUSCLE
-            </Text>
-          </div>
-        </div>
-        <form action={logoutAction}>
-          <button
-            type="submit"
-            className="mobile-logout-btn"
-            aria-label="Esci"
-          >
-            <LogOut size={20} />
-          </button>
-        </form>
-      </Header>
+        <button type="button" className="shell-search" onClick={() => setPaletteOpen(true)}>
+          <Search aria-hidden="true" />
+          <span>Cerca</span>
+          <Kbd keys={isMac ? "⌘ K" : "Ctrl K"} />
+        </button>
 
-      {/* ── Mobile drawer ────────────────────────────────── */}
-      <Drawer
-        placement="left"
-        open={mobileDrawerOpen}
-        onClose={() => setMobileDrawerOpen(false)}
-        width={288}
-        closable={false}
-        className="mobile-sidebar-drawer"
-        styles={{
-          body: {
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            background:
-              "radial-gradient(circle at 10% -4%, rgba(223,37,49,0.28), transparent 35%), linear-gradient(180deg, rgba(15,15,22,0.98), rgba(8,8,12,0.98))"
-          },
-          wrapper: {
-            boxShadow: "4px 0 24px rgba(0,0,0,0.5)"
-          }
-        }}
-      >
-        {sidebarContent}
-      </Drawer>
-
-      {/* ── Main content ─────────────────────────────────── */}
-      <Layout className="app-content-layout">
-        <Content style={{ minHeight: "100vh" }}>
-          <ShellRoleProvider value={user.role}>{children}</ShellRoleProvider>
-        </Content>
-      </Layout>
-
-      {/* ── Mobile bottom nav ────────────────────────────── */}
-      <Footer className={navItems.length >= 6 ? "app-bottom-nav app-bottom-nav--dense" : "app-bottom-nav"}>
         <nav
-          style={{
-            display: "flex",
-            alignItems: "stretch",
-            height: "100%",
-            padding: "0 8px"
-          }}
-          aria-label="Navigazione principale"
+          ref={navRef}
+          className="shell-nav"
+          aria-label="Sezioni"
+          data-ready={navReady ? "true" : undefined}
         >
+          <span className="shell-nav-mark" aria-hidden="true" />
           {navItems.map((item) => {
+            const Icon = NAV_ICONS[item.href];
             const count = badgeFor(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`bottom-nav-link ${item.active ? "active" : ""}`}
+                className="shell-nav-link"
                 aria-current={item.active ? "page" : undefined}
               >
-                <span className="bottom-nav-icon-wrap">
-                  {BOTTOM_NAV_ICONS[item.href]}
-                  {count > 0 && (
-                    <span className="nav-badge nav-badge-dot" aria-label={`${count} da controllare`}>
-                      {count > 9 ? "9+" : count}
-                    </span>
-                  )}
-                </span>
-                <span>{item.shortLabel}</span>
+                <Icon aria-hidden="true" />
+                <span className="shell-nav-label">{item.label}</span>
+                {count > 0 ? (
+                  <span className="nav-badge" aria-label={`${count} da controllare`}>
+                    {count > 99 ? "99+" : count}
+                  </span>
+                ) : null}
               </Link>
             );
           })}
         </nav>
-      </Footer>
-    </Layout>
+
+        <Menu
+          side="top"
+          align="start"
+          items={userMenu}
+          trigger={
+            <button type="button" className="shell-user" aria-label={`Account di ${fullName}`}>
+              <UserAvatar firstName={user.firstName} lastName={user.lastName} size="sm" />
+              <span className="shell-user-text">
+                <span className="shell-user-name">{fullName}</span>
+                <span className="shell-user-role">{roleLabel(user.role)}</span>
+              </span>
+              <ChevronsUpDown aria-hidden="true" />
+            </button>
+          }
+        />
+      </aside>
+
+      {/* ── Da telefono: barra in alto ──────────────────────────────────── */}
+      <header className="shell-top">
+        <Brand />
+        <div className="shell-top-actions">
+          <IconButton label="Cerca" tooltip={false} onClick={() => setPaletteOpen(true)}>
+            <Search aria-hidden="true" />
+          </IconButton>
+          <Menu
+            items={userMenu.filter((item) => !("shortcut" in item && item.shortcut === "?"))}
+            trigger={
+              <button type="button" className="shell-top-user" aria-label={`Account di ${fullName}`}>
+                <UserAvatar firstName={user.firstName} lastName={user.lastName} size="sm" />
+              </button>
+            }
+          />
+        </div>
+      </header>
+
+      <div className="shell-main">
+        <ShellRoleProvider value={user.role}>{children}</ShellRoleProvider>
+      </div>
+
+      {/* ── Da telefono: barra in basso ─────────────────────────────────── */}
+      <nav className="shell-tabbar" aria-label="Sezioni" data-dense={navItems.length >= 6 ? "true" : undefined}>
+        {navItems.map((item) => {
+          const Icon = NAV_ICONS[item.href];
+          const count = badgeFor(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="shell-tab"
+              aria-current={item.active ? "page" : undefined}
+            >
+              <span className="shell-tab-icon">
+                <Icon aria-hidden="true" />
+                {count > 0 ? (
+                  <span className="nav-badge" aria-label={`${count} da controllare`}>
+                    {count > 9 ? "9+" : count}
+                  </span>
+                ) : null}
+              </span>
+              <span>{item.shortLabel}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        commands={commands}
+        canSearchUsers={user.role === UserRole.ADMIN}
+      />
+      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} go={goShortcuts} isMac={isMac} />
+    </div>
   );
 }

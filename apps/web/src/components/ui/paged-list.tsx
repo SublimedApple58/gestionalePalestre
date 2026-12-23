@@ -50,19 +50,19 @@ export function PagedList({ page, pageCount, total, pageSize, basePath, query = 
 
   return (
     <>
-      <div className={pending ? "paged-list is-pending" : "paged-list"} aria-busy={pending}>
+      <div className="ui-paged" aria-busy={pending}>
         {children}
       </div>
 
-      <nav className="utenti-pagination" aria-label={label}>
-        <span className="utenti-pagination-info">
+      <nav className="ui-pagination" aria-label={label}>
+        <span>
           {`${numberFormat.format(first)}–${numberFormat.format(last)} di ${numberFormat.format(total)}`}
         </span>
         {pageCount > 1 ? (
-          <div className="utenti-pages">
+          <div className="ui-pagination-pages">
             {page > 1 ? (
               <a
-                className="utenti-page-btn"
+                className="ui-page-btn"
                 href={hrefFor(page - 1)}
                 onClick={(e) => go(e, page - 1)}
                 aria-label="Pagina precedente"
@@ -70,23 +70,23 @@ export function PagedList({ page, pageCount, total, pageSize, basePath, query = 
                 <ChevronLeft size={16} aria-hidden="true" />
               </a>
             ) : (
-              <span className="utenti-page-btn is-disabled" aria-hidden="true">
+              <span className="ui-page-btn" data-disabled="true" aria-hidden="true">
                 <ChevronLeft size={16} />
               </span>
             )}
             {paginationItems(page, pageCount).map((item, index) =>
               item === null ? (
-                <span key={`gap-${index}`} className="utenti-page-gap" aria-hidden="true">
+                <span key={`gap-${index}`} className="ui-page-gap" aria-hidden="true">
                   …
                 </span>
               ) : item === page ? (
-                <span key={item} className="utenti-page-btn active" aria-current="page">
+                <span key={item} className="ui-page-btn" aria-current="page">
                   {item}
                 </span>
               ) : (
                 <a
                   key={item}
-                  className="utenti-page-btn"
+                  className="ui-page-btn"
                   href={hrefFor(item)}
                   onClick={(e) => go(e, item)}
                   aria-label={`Pagina ${item}`}
@@ -97,7 +97,7 @@ export function PagedList({ page, pageCount, total, pageSize, basePath, query = 
             )}
             {page < pageCount ? (
               <a
-                className="utenti-page-btn"
+                className="ui-page-btn"
                 href={hrefFor(page + 1)}
                 onClick={(e) => go(e, page + 1)}
                 aria-label="Pagina successiva"
@@ -105,7 +105,7 @@ export function PagedList({ page, pageCount, total, pageSize, basePath, query = 
                 <ChevronRight size={16} aria-hidden="true" />
               </a>
             ) : (
-              <span className="utenti-page-btn is-disabled" aria-hidden="true">
+              <span className="ui-page-btn" data-disabled="true" aria-hidden="true">
                 <ChevronRight size={16} />
               </span>
             )}
