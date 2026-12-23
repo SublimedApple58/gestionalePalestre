@@ -119,7 +119,7 @@
 
 .ui-section-foot {
   margin-top: var(--space-3);
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 
@@ -199,6 +199,12 @@ a.ui-row:hover,
 button.ui-row:hover,
 .ui-row[data-interactive="true"]:hover {
   background: var(--color-fill-2);
+}
+
+/* Il link-riga non prende il rosso che antd dà ai link al passaggio. */
+body a.ui-row:hover,
+body a.ui-row:active {
+  color: inherit;
 }
 
 /* Elenco «a filo»: dentro una colonna stretta o un pannello che ha già la sua cornice. */
@@ -550,7 +556,7 @@ button.ui-page-btn:not(:disabled):hover {
 }
 
 .ui-stat-note {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 

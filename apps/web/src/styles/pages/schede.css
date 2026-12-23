@@ -11,6 +11,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding-right: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.sch-row:last-child,
+.sch-row > .ui-row {
+  border-bottom: 0;
 }
 
 .sch-row-main {
@@ -56,15 +63,22 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--color-line);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-surface);
+  background: var(--color-fill-1);
+  overflow: hidden;
 }
 
 .sch-exercise {
   display: grid;
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
   gap: var(--space-8);
-  padding: var(--space-4) 0;
+  padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-line);
+}
+
+.sch-exercise:last-child {
+  border-bottom: 0;
 }
 
 .sch-exercise-head {
@@ -142,7 +156,7 @@ button.sch-thumb:hover {
 }
 
 .sch-set-n {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -155,12 +169,12 @@ button.sch-thumb:hover {
 .sch-set-type,
 .sch-set-extra {
   color: var(--color-text-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-ctl);
 }
 
 .sch-set-note {
   grid-column: 2 / -1;
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 
@@ -180,10 +194,26 @@ button.sch-thumb:hover {
   .sch-exercise {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
+    padding-inline: var(--space-4);
   }
 
+  /* Le serie partono dal bordo: su 390 px ci stanno ripetizioni, tipo e recupero. */
   .sch-sets {
-    column-gap: var(--space-4);
-    padding-left: calc(56px + var(--space-4));
+    grid-template-columns: 16px max-content max-content minmax(0, 1fr);
+    column-gap: var(--space-3);
+    padding-left: 0;
+  }
+
+  /* Il nome della scheda prende tutta la riga: «Stampa» resta solo icona. */
+  .sch-row .ui-row-chevron {
+    display: none;
+  }
+
+  .sch-row > .ui-btn {
+    width: var(--control-h);
+    height: var(--control-h);
+    padding: 0;
+    gap: 0;
+    font-size: 0;
   }
 }

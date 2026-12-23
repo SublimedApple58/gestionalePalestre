@@ -19,8 +19,8 @@
 }
 
 .pt-order-n {
-  color: var(--color-text-3);
-  font-size: var(--text-xs);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -43,13 +43,17 @@
 }
 
 .pt-open:hover {
-  background: var(--color-fill-1);
+  background: var(--color-fill-2);
 }
 
 .pt-open .ui-row-main {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.pt-open .ui-row-title {
+  font-size: var(--text-md);
 }
 
 .pt-open .ui-row-title,
@@ -80,8 +84,8 @@
 
 .pt-phone {
   flex: none;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
+  color: var(--color-text);
+  font-size: var(--text-ctl);
   font-variant-numeric: tabular-nums;
 }
 
@@ -123,7 +127,7 @@
 
 .pt-hint {
   margin-top: var(--space-3);
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 
@@ -145,7 +149,7 @@
   display: grid;
   gap: var(--space-2);
   color: var(--color-text-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-ctl);
   line-height: var(--leading-normal);
 }
 

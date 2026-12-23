@@ -32,6 +32,15 @@ body {
   overscroll-behavior: none;
 }
 
+/* Il contenitore di antd (serve alle pagine non ancora rifatte) imporrebbe a
+   tutto 14 px e il suo grigio: il testo segue il body. */
+body .ant-app {
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
 h1,
 h2,
 h3,
