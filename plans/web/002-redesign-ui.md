@@ -27,17 +27,18 @@ Tutte le pagine del web (login, registrazione, dashboard dei tre ruoli, utenti e
 
 ## Fasi
 
-1. **Fondamenta e cornice.** Token, base, font, tutti i componenti unici, nuova cornice (sidebar, header e barra da telefono), ricerca ⌘K e scorciatoie. Il vecchio CSS resta in un file «legacy» finché le pagine non sono rifatte.
-2. **Utenti.** Elenco, ricerca e filtri, «Aggiungi utente», drawer con tutte le sue schede (anagrafica, abbonamento, pagamenti e rate, documenti, accessi, cronologia).
-3. **Dashboard e pagine collegate.** Dashboard di admin, istruttore e iscritto; Accessi, Rate, Certificati, Documenti, Associazioni; revisione di documenti e certificati.
-4. **Statistiche, Trainer, Schede.** Statistiche con i grafici, Personal trainer, elenco e dettaglio schede, cornice della pagina di stampa.
-5. **Area iscritto e accesso.** Profilo, documenti personali e onboarding, Abbonamento e checkout con gli esiti, gate (regolamenti, mandato SEPA), compleanno; login, registrazione, password dimenticata, pagine legali, «non autorizzato».
-6. **Pulizia e rifinitura.** Via antd e il CSS legacy, giro completo a 390 px e a 1440 px, tastiera e fuoco, controllo dei tempi (skeleton, peso pagine), test unitari aggiornati, typecheck, lint, build.
-7. **Rilascio.** Prova sull'anteprima Vercel in sola lettura, merge su `master` e push, controllo del deploy su app.houseofmuscle.it, pulizia (catture, rami, server).
+Cambio di programma di Tiziano (2026-12-23, dopo la fase 1): vuole vedere il nuovo online al più presto. Niente rilascio unico: si rilascia a blocchi, ognuno in produzione appena pronto. Verifiche essenziali (typecheck, build, giro veloce sull'anteprima in sola lettura), poche catture.
+
+1. **Fondamenta e cornice.** Token, base, font, componenti unici, cornice (sidebar, header e barra da telefono), ricerca ⌘K e scorciatoie. Il vecchio CSS resta in `legacy.css` finché le pagine non sono rifatte.
+2. **Utenti.** Elenco, ricerca e filtri, «Aggiungi utente», drawer con tutte le sue schede.
+3. **Dashboard e rilascio 1.** Dashboard dei tre ruoli. Poi **in produzione** il primo blocco: cornice + Utenti + Dashboard. Le pagine non ancora rifatte restano usabili dentro la cornice nuova.
+4. **Sezioni dello staff e rilascio 2.** Accessi, Rate, Certificati, Documenti, Associazioni; Statistiche, Personal trainer, Schede (elenco, dettaglio, cornice di stampa). In produzione.
+5. **Area iscritto, accesso e rilascio 3.** Profilo, documenti personali e onboarding, Abbonamento e checkout con gli esiti, gate (regolamenti, mandato SEPA), compleanno; login, registrazione, password dimenticata, pagine legali, «non autorizzato». In produzione.
+6. **Pulizia e rilascio finale.** Via antd e il CSS legacy, giro a 390 px e a 1440 px, tastiera e fuoco, test unitari, pulizia (catture, rami, server). In produzione.
 
 ## Regole di lavoro
 
-- Ramo `feat/redesign-ui` da `master`. Commit a fine fase. Rilascio unico alla fine (fase 7): niente gestionale a metà tra due stili.
+- Ramo `feat/redesign-ui` da `master`. Commit a fine fase. Rilascio a blocchi (fasi 3, 4, 5, 6): typecheck, build, giro veloce sull'anteprima Vercel, merge su `master`, push, deploy controllato su app.houseofmuscle.it. Dopo ogni rilascio il ramo riparte da `master`.
 - Solo letture su database, anteprima e produzione: nessun salvataggio, creazione o pagamento di prova; niente Tuya; niente API a pagamento.
 - `uptime` prima di build e Playwright, un solo server per volta, tutto spento a fine lavoro. Disco: circa 8 GB liberi.
 - Mai `pnpm add`: dipendenze a mano nel `package.json`, poi `pnpm install --no-frozen-lockfile` e controllo del diff del lock.
@@ -48,7 +49,7 @@ Tutte le pagine del web (login, registrazione, dashboard dei tre ruoli, utenti e
 - **Fatto:**
   - Ricognizione, catture dello stato di partenza, ramo creato, piano scritto.
   - **Fase 1.** Token (`styles/tokens.css`), base, CSS dei componenti (`ui.css`, `overlays.css`, `layout.css`, `shell.css`), carattere Archivo. Componenti unici in `components/ui/`: `button` (Button, ButtonLink), `icon-button`, `tooltip`, `kbd`, `field` (Field, Input, Textarea), `inputs` (PasswordInput, SearchInput), `select` (Select, Combobox), `date-picker` (Calendar, DatePicker, DateRangePicker), `checkbox` (Checkbox, Switch), `segmented`, `tabs`, `dialog` (Dialog, Drawer), `confirm` (useConfirm), `menu` (Menu, Popover), `toast-provider` (stessa API di prima, senza antd), `user-avatar`, `status` (Status, Notice, EmptyState), `page` (Page, PageHeader, Section, ArrowLink), `paged-list`. Cornice nuova (`authenticated-shell.tsx`): colonna a sinistra con marchio, «Cerca ⌘K», voci con segno rosso che scorre, account con menu; da telefono barra in alto e barra in basso (tolto il menu laterale, era un doppione). Ricerca rapida ⌘K (`command-palette.tsx` + `GET /api/utenti/cerca`, sola lettura, solo admin) e scorciatoie (`shortcuts.tsx`: `/`, `G` + lettera, `N`, `?`). Il vecchio foglio è `styles/legacy.css`; le pagine vecchie girano dentro la cornice nuova finché non vengono rifatte. Typecheck pulito, test unitari della cornice riscritti.
-- **In corso:** niente (fase 1 chiusa).
+- **In corso:** fase 2 (Utenti).
 - **Prossimo passo:** fase 2 — rifare `components/dashboard/user-management.tsx` (elenco, ricerca, filtri, «Aggiungi utente») e `user-edit-drawer.tsx` con le sue schede (`user-profile-section`, `admin-documents-tab`, `user-access-log-list`, `user-audit-log-list`) sui componenti nuovi; skeleton `UtentiSkeleton`; CSS in `styles/pages/utenti.css` (da importare in `styles/index.css`). Aggiungere alla ricerca rapida «Aggiungi utente» e alla pagina il tasto `N` (`data-shortcut-new`) e `/` (già dentro `SearchInput`).
 - **Decisioni (e perché):**
   - Tema scuro unico: è l'identità del marchio (logo, sito, app).
@@ -58,9 +59,9 @@ Tutte le pagine del web (login, registrazione, dashboard dei tre ruoli, utenti e
   - Stati con punto colorato e testo (`Status`), mai pillole. Il contatore nella sidebar è un numero rosso (la classe resta `nav-badge` per il test).
   - Conferme positive («Approva», «Pagata») con il bottone chiaro `inverse`; il rosso resta all'azione principale e a ciò che elimina.
   - Le date si possono scrivere a mano (`gg/mm/aaaa`) oltre che scegliere dal calendario: più comodo per le date di nascita.
-  - Rilascio unico a fine lavoro.
+  - Rilascio a blocchi (deciso da Tiziano il 23/12 dopo la fase 1): prima cornice + Utenti + Dashboard, poi il resto.
 - **Da ricordare:**
-  - `app/(shell)/kit/` è una pagina di lavoro con tutti i componenti (risponde 404 in produzione): **va cancellata nella fase 6**.
+  - `app/(shell)/kit/` è una pagina di lavoro con tutti i componenti (risponde 404 in produzione): **va cancellata prima del rilascio 1** (o resa irraggiungibile: oggi risponde 404 in produzione).
   - `AntdProvider` resta nel layout finché l'ultima pagina con antd non è rifatta (fase 6); per ora il suo tema usa Archivo.
   - Test unitari a fine fase 1: 150 passati, 2 falliti, entrambi su file che questa fase non ha toccato: `masked-access-code.test.tsx` (si sistema quando si rifà il componente, fase 3) e `documents.test.ts` («certificato medico scaduto come mancante»: logica, non UI; da guardare nella fase 6 senza cambiare il comportamento). Lint: `custom-calendar.tsx` (vecchio, sparisce).
   - Niente Prettier nel repo: il codice si formatta a mano come il resto.
