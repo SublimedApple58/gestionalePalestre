@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { UserRole } from "@gestionale/db";
 
 import { useShellRole } from "@/components/layout/shell-user";
@@ -21,86 +19,67 @@ export function DashboardSkeleton() {
   const role = useShellRole();
 
   return (
-    <main className="dashboard-shell sk-page" aria-busy="true">
+    <main className="ui-page sk-page" aria-busy="true">
       <SkStatus />
-      <div className="dash-hero sk-hero">
-        <div className="dash-hero-top">
-          <Sk w={76} h={76} r="50%" />
-          <SkStack gap={10}>
-            <Sk w={120} h={11} />
-            <Sk w={250} h={28} />
-            <Sk w={62} h={18} r={6} />
-          </SkStack>
-        </div>
-        <div className="dash-hero-stats">
-          <SkStack gap={8}>
-            <Sk w={46} h={10} />
-            <Sk w={92} h={15} />
-          </SkStack>
-        </div>
-      </div>
+      <header className="ui-page-header">
+        <Sk w={340} h={40} style={{ maxWidth: "70%" }} />
+        {role === UserRole.SUBSCRIBER ? null : <Sk w={124} h={36} r={8} />}
+      </header>
 
-      <div className="dash-content">
-        {role === UserRole.SUBSCRIBER ? (
-          <>
-            <div className="dash-grid-2col">
-              <SkPanel h={166} />
-              <SkPanel h={166} />
-            </div>
-            <SkPanel h={218} />
-            <SkPanel h={320} />
-          </>
-        ) : role === UserRole.INSTRUCTOR ? (
-          <>
-            <div className="dash-grid-2col">
-              <SkPanel h={211} className="sk-span-2" />
-              <SkPanel h={144} />
-            </div>
-            <SkPanel h={175} />
-            <SkListPanel count={4} />
-          </>
-        ) : (
-          <>
-            <div className="dash-grid-2col">
-              <SkPanel h={211} className="sk-span-2" />
-              <SkPanel h={144} />
-            </div>
-            <SkListPanel count={4} />
-            <SkListPanel count={3} />
-          </>
-        )}
-      </div>
+      {role === UserRole.SUBSCRIBER ? (
+        <div className="dash-narrow">
+          <SkCode />
+          <SkRows count={4} />
+          <SkRows count={4} />
+        </div>
+      ) : (
+        <div className="dash-layout">
+          <div className="dash-main">
+            <SkRows count={3} />
+            <SkRows count={3} />
+            <SkRows count={3} />
+          </div>
+          <aside className="dash-aside">
+            <SkCode />
+            {role === UserRole.INSTRUCTOR ? null : <SkRows count={5} />}
+          </aside>
+        </div>
+      )}
     </main>
   );
 }
 
-/** Card della home con intestazione e un elenco di righe. */
-function SkListPanel({ count }: { count: number }) {
+/** Sezione con titolo e righe (nome sopra, dettaglio sotto). */
+function SkRows({ count }: { count: number }) {
   return (
-    <SkPanel>
-      <SkStack gap={9} style={{ marginBottom: 18 }}>
-        <Sk w={110} h={10} />
-        <Sk w={200} h={18} />
-      </SkStack>
-      <ul className="dash-event-list">
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <Sk w={190} h={18} />
+      </div>
+      <div className="ui-rows">
         {rows(count).map((i) => (
-          <SkEventRow key={i} />
+          <div key={i} className="ui-row">
+            <SkStack gap={7}>
+              <Sk w={i % 2 === 0 ? 150 : 124} h={13} />
+              <Sk w={i % 2 === 0 ? 210 : 240} h={11} />
+            </SkStack>
+          </div>
         ))}
-      </ul>
-    </SkPanel>
+      </div>
+    </section>
   );
 }
 
-function SkEventRow() {
+/** Riquadro del codice d'ingresso. */
+function SkCode() {
   return (
-    <li className="dash-event-item sk-event-row">
-      <Sk w={40} h={40} r="50%" />
-      <SkStack gap={9}>
-        <Sk w={170} h={15} />
-        <Sk w={260} h={12} />
-        <Sk w={130} h={10} />
-      </SkStack>
-    </li>
+    <section className="ui-code">
+      <Sk w={120} h={18} />
+      <div className="ui-code-row">
+        <Sk w={190} h={36} />
+      </div>
+      <Sk w={230} h={12} />
+    </section>
   );
 }
 
@@ -392,27 +371,25 @@ export function CheckoutSkeleton() {
 
 export function FullListSkeleton({ filters = false }: { filters?: boolean }) {
   return (
-    <main className="dashboard-shell sk-page" aria-busy="true">
+    <main className="ui-page sk-page" aria-busy="true">
       <SkStatus />
-      <Link href="/dashboard" className="dash-back-link">
-        <ArrowLeft size={14} />
-        Torna alla home
-      </Link>
-      {filters ? (
-        <div className="access-filter">
-          <div className="access-filter-presets">
-            {[60, 50, 77, 84, 112].map((w) => (
-              <Sk key={w} w={w} h={31} r={10} />
-            ))}
-          </div>
-          <Sk w={164} h={38} r={12} />
+      <header className="ui-page-header">
+        <div className="ui-page-header-main">
+          <Sk w={84} h={13} style={{ marginBottom: 14 }} />
+          <Sk w={300} h={40} style={{ maxWidth: "70%" }} />
         </div>
-      ) : null}
-      <ul className="dash-event-list">
+        {filters ? <Sk w={164} h={36} r={8} /> : null}
+      </header>
+      <div className="ui-rows">
         {rows(8).map((i) => (
-          <SkEventRow key={i} />
+          <div key={i} className="ui-row">
+            <SkStack gap={7}>
+              <Sk w={i % 2 === 0 ? 150 : 124} h={13} />
+              <Sk w={i % 2 === 0 ? 210 : 240} h={11} />
+            </SkStack>
+          </div>
         ))}
-      </ul>
+      </div>
     </main>
   );
 }

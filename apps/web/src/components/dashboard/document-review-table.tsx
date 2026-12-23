@@ -1,17 +1,10 @@
 import { type UserDocument } from "@gestionale/db";
 
-import {
-  approveDocumentAction,
-  rejectDocumentAction,
-  requestReuploadAction
-} from "@/app/actions/dashboard-actions";
-import {
-  documentSideLabel,
-  documentStatusLabel,
-  documentTypeLabel
-} from "@/lib/documents";
+import { EmptyState } from "@/components/ui/status";
+import { documentSideLabel, documentTypeLabel } from "@/lib/documents";
 
-import { DashSeeAll } from "./dash-see-all";
+import { DashList } from "./dash-list";
+import { DocumentReviewActions } from "./document-review-actions";
 
 type ReviewDocumentRow = UserDocument & {
   user: {
@@ -24,136 +17,53 @@ type ReviewDocumentRow = UserDocument & {
 
 type DocumentReviewTableProps = {
   documents: ReviewDocumentRow[];
-  /** Render senza wrapper panel (es. quando già dentro un panel) */
-  embedded?: boolean;
-  /** Se impostato, mostra al massimo N righe + footer "Vedi tutti". */
+  /** Nella dashboard: al massimo N righe e il link «Vedi tutti». */
   limit?: number;
-  seeAllHref?: string;
+  href?: string;
 };
 
-export function DocumentReviewTable({ documents, embedded, limit, seeAllHref }: DocumentReviewTableProps) {
+/** Documenti che aspettano la validazione dell'admin. */
+export function DocumentReviewTable({ documents, limit, href }: DocumentReviewTableProps) {
   const visible = typeof limit === "number" ? documents.slice(0, limit) : documents;
-  const inner = (
-    <>
-      {documents.length === 0 ? (
-        <div className="empty-state">Nessun documento in revisione.</div>
-      ) : (
-        <>
-        <div className="table-wrapper responsive-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Utente</th>
-                <th>Documento</th>
-                <th>Stato</th>
-                <th>Dati estratti</th>
-                <th>Preview</th>
-                <th>Azioni</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((document) => (
-                <tr key={document.id}>
-                  <td data-label="Utente">
-                    <div>
-                      <strong>{`${document.user.firstName} ${document.user.lastName}`}</strong>
-                      <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--text-muted)" }}>
-                        {document.user.email}
-                      </p>
-                    </div>
-                  </td>
-
-                  <td data-label="Documento">
-                    <div>
-                      <p style={{ margin: 0 }}>{`${documentTypeLabel(document.type)} — ${documentSideLabel(document.side)}`}</p>
-                      <small style={{ color: "var(--text-muted)" }}>{document.fileName}</small>
-                    </div>
-                  </td>
-
-                  <td data-label="Stato">
-                    <span className="status-badge warning">{documentStatusLabel(document.status)}</span>
-                  </td>
-
-                  <td data-label="Dati AI">
-                    <div style={{ display: "grid", gap: "2px", fontSize: "13px" }}>
-                      <span>{`CF: ${document.extractedTaxCode ?? "—"}`}</span>
-                      <span>{`Doc ID: ${document.extractedIdentityNumber ?? "—"}`}</span>
-                      <span>{`Confidenza: ${document.aiConfidence ? document.aiConfidence.toFixed(2) : "—"}`}</span>
-                    </div>
-                  </td>
-
-                  <td data-label="Preview">
-                    {document.previewUrl ? (
-                      <a href={document.previewUrl} target="_blank" rel="noreferrer" className="button button-ghost small">
-                        Apri file
-                      </a>
-                    ) : (
-                      <small style={{ color: "var(--text-muted)" }}>Non disponibile</small>
-                    )}
-                  </td>
-
-                  <td data-label="Azioni" className="td-actions">
-                    <div className="row-actions">
-                      <form action={approveDocumentAction} className="grid-form">
-                        <input type="hidden" name="documentId" value={document.id} />
-                        <button type="submit" className="button button-primary small">
-                          Approva
-                        </button>
-                      </form>
-
-                      <form action={rejectDocumentAction} className="grid-form">
-                        <input type="hidden" name="documentId" value={document.id} />
-                        <label className="input-group">
-                          <span>Motivo rifiuto</span>
-                          <input type="text" name="rejectionReason" required minLength={4} maxLength={400} />
-                        </label>
-                        <button type="submit" className="button button-danger small">
-                          Rifiuta
-                        </button>
-                      </form>
-
-                      <form action={requestReuploadAction} className="grid-form">
-                        <input type="hidden" name="documentId" value={document.id} />
-                        <label className="input-group">
-                          <span>Richiedi reupload</span>
-                          <input
-                            type="text"
-                            name="reason"
-                            placeholder="Immagine sfocata o incompleta"
-                            minLength={4}
-                            maxLength={400}
-                          />
-                        </label>
-                        <button type="submit" className="button button-ghost small">
-                          Da rifare
-                        </button>
-                      </form>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {typeof limit === "number" && seeAllHref && (
-          <DashSeeAll total={documents.length} shown={limit} href={seeAllHref} />
-        )}
-        </>
-      )}
-    </>
-  );
-
-  if (embedded) {
-    return inner;
-  }
 
   return (
-    <section className="panel panel-full">
-      <div>
-        <p className="panel-kicker">Revisione documenti</p>
-        <h3 className="panel-title">In attesa di validazione admin</h3>
-      </div>
-      {inner}
-    </section>
+    <DashList title="Documenti da validare" count={documents.length} limit={limit} href={href}>
+      {documents.length === 0 ? (
+        <EmptyState>Nessun documento in revisione.</EmptyState>
+      ) : (
+        <ul className="ui-rows">
+          {visible.map((document) => {
+            const name = `${document.user.firstName} ${document.user.lastName}`;
+            const kind = `${documentTypeLabel(document.type)} — ${documentSideLabel(document.side)}`;
+            const extracted = [
+              document.extractedTaxCode ? `CF ${document.extractedTaxCode}` : null,
+              document.extractedIdentityNumber ? `Documento n. ${document.extractedIdentityNumber}` : null,
+              document.aiConfidence ? `Confidenza ${document.aiConfidence.toFixed(2)}` : null
+            ].filter(Boolean);
+
+            return (
+              <li key={document.id} className="ui-row dash-action-row" data-align="start">
+                <div className="ui-row-main">
+                  <div className="ui-row-title" data-wrap="true">
+                    {kind}
+                  </div>
+                  <div className="ui-row-sub" data-wrap="true">
+                    {name} · {document.user.email}
+                  </div>
+                  <div className="ui-row-sub" data-wrap="true">
+                    {extracted.length > 0 ? extracted.join(" · ") : document.fileName}
+                  </div>
+                </div>
+                <DocumentReviewActions
+                  documentId={document.id}
+                  previewUrl={document.previewUrl}
+                  subject={`${kind} di ${name}`}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </DashList>
   );
 }

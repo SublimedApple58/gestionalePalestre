@@ -117,6 +117,12 @@
   flex: none;
 }
 
+.ui-section-foot {
+  margin-top: var(--space-3);
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
+
 /* Sezione compatta (drawer, dialog): titolo piccolo, una riga fra le sezioni. */
 .ui-section[data-size="sm"] + .ui-section[data-size="sm"] {
   margin-top: var(--space-6);

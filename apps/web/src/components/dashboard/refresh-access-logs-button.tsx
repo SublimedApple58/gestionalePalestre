@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { RotateCw } from "lucide-react";
 
 import { refreshAccessLogsAction } from "@/app/actions/dashboard-actions";
+import { IconButton } from "@/components/ui/icon-button";
 
 /**
  * Pulsante "Aggiorna" del registro ingressi. Chiama la server action che
@@ -15,12 +16,10 @@ export function RefreshAccessLogsButton() {
   const [error, setError] = useState(false);
 
   return (
-    <button
-      type="button"
-      className="button button-ghost small"
-      style={{ marginLeft: "auto" }}
-      disabled={pending}
-      title="Sincronizza gli ingressi dal tastierino"
+    <IconButton
+      size="sm"
+      label={error ? "Non riuscito: riprova" : "Sincronizza gli ingressi dal tastierino"}
+      loading={pending}
       onClick={() => {
         setError(false);
         startTransition(async () => {
@@ -32,8 +31,7 @@ export function RefreshAccessLogsButton() {
         });
       }}
     >
-      <RotateCw size={13} aria-hidden="true" />
-      {pending ? "Aggiorno…" : error ? "Riprova" : "Aggiorna"}
-    </button>
+      <RotateCw aria-hidden="true" />
+    </IconButton>
   );
 }

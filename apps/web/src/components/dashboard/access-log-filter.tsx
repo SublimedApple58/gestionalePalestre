@@ -3,15 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
-import { AccessDateRange } from "./access-date-range";
+import { DateRangePicker, todayYmd, type DateRangeShortcut } from "@/components/ui/date-picker";
 
 function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-type Preset = { label: string; range: () => { from: string; to: string } };
-
-const PRESETS: Preset[] = [
+const PRESETS: DateRangeShortcut[] = [
   {
     label: "Oggi",
     range: () => {
@@ -27,11 +25,11 @@ const PRESETS: Preset[] = [
     }
   },
   {
-    label: "7 giorni",
+    label: "Ultimi 7 giorni",
     range: () => ({ from: ymd(new Date(Date.now() - 6 * 86400000)), to: ymd(new Date()) })
   },
   {
-    label: "30 giorni",
+    label: "Ultimi 30 giorni",
     range: () => ({ from: ymd(new Date(Date.now() - 29 * 86400000)), to: ymd(new Date()) })
   },
   {
@@ -43,11 +41,10 @@ const PRESETS: Preset[] = [
   }
 ];
 
+/** Periodo dello storico ingressi: scrive l'indirizzo, il server filtra. */
 export function AccessLogFilter({ from, to }: { from: string | null; to: string | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-
-  const active = from && to ? `${from}→${to}` : null;
 
   function apply(nextFrom: string | null, nextTo: string | null) {
     const q = new URLSearchParams();
@@ -58,29 +55,15 @@ export function AccessLogFilter({ from, to }: { from: string | null; to: string 
   }
 
   return (
-    <div className="access-filter" aria-busy={pending}>
-      <div className="access-filter-presets">
-        {PRESETS.map((p) => {
-          const r = p.range();
-          const on = active === `${r.from}→${r.to}`;
-          return (
-            <button
-              key={p.label}
-              type="button"
-              className={`access-chip${on ? " on" : ""}`}
-              onClick={() => apply(r.from, r.to)}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-        {(from || to) && (
-          <button type="button" className="access-chip access-chip-clear" onClick={() => apply(null, null)}>
-            Azzera
-          </button>
-        )}
-      </div>
-      <AccessDateRange from={from} to={to} onChange={apply} />
+    <div aria-busy={pending}>
+      <DateRangePicker
+        from={from}
+        to={to}
+        onChange={apply}
+        placeholder="Tutto il periodo"
+        max={todayYmd()}
+        shortcuts={PRESETS}
+      />
     </div>
   );
 }

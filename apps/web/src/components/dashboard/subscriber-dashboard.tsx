@@ -1,14 +1,4 @@
-import Link from "next/link";
-import {
-  ArrowRight,
-  Calendar,
-  Dumbbell,
-  DoorOpen,
-  ShieldCheck,
-  Star,
-  UserCheck,
-  type LucideIcon
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
   DocumentStatus,
   SubscriptionTier,
@@ -18,6 +8,9 @@ import {
 } from "@gestionale/db";
 
 import { saveWorkoutPlanAction } from "@/app/actions/dashboard-actions";
+import { ButtonLink } from "@/components/ui/button";
+import { Section } from "@/components/ui/page";
+import { Notice, Status } from "@/components/ui/status";
 import {
   CORE_DOCUMENT_TYPES,
   documentTypeLabel,
@@ -113,15 +106,11 @@ export function SubscriberDashboard({
   // nessuna card metrica vuota, niente noise — solo l'azione da fare.
   if (!hasAccess) {
     return (
-      <div className="dash-content">
+      <div className="dash-narrow">
         {isBirthdayToday ? <BirthdayCelebration firstName={firstName} /> : null}
 
-        <section className="sub-empty-hero">
-          <div className="sub-empty-hero-icon" aria-hidden="true">
-            <Dumbbell size={40} />
-          </div>
-
-          <h1 className="sub-empty-hero-title">
+        <section className="dash-empty">
+          <h2 className="t-title">
             {subStatus === "pending"
               ? "Abbonamento in arrivo"
               : subStatus === "deactivated"
@@ -129,9 +118,9 @@ export function SubscriberDashboard({
               : subscription
               ? "Abbonamento scaduto"
               : "Nessun abbonamento attivo"}
-          </h1>
+          </h2>
 
-          <p className="sub-empty-hero-sub">
+          <p className="dash-empty-text">
             {subStatus === "pending" && subscription
               ? `Il tuo abbonamento ${tierLabel(subscription.tier)} parte il ${new Date(
                   subscription.startsAt
@@ -155,14 +144,17 @@ export function SubscriberDashboard({
 
           {subStatus === "pending" || subStatus === "deactivated" ? null : (
             <>
-              <Link href="/checkout" className="button button-primary sub-empty-hero-cta">
+              <ButtonLink
+                href="/checkout"
+                variant="primary"
+                size="lg"
+                iconRight={<ArrowRight aria-hidden="true" />}
+                className="dash-empty-cta"
+              >
                 {subscription ? "Rinnova ora" : "Scegli il piano"}
-                <ArrowRight size={18} aria-hidden="true" />
-              </Link>
+              </ButtonLink>
 
-              <p className="sub-empty-hero-reassure">
-                Da 70€/mese · Nessun rinnovo automatico · Pagamento sicuro
-              </p>
+              <p className="dash-empty-note">Da 70€/mese · Nessun rinnovo automatico · Pagamento sicuro</p>
             </>
           )}
         </section>
@@ -171,154 +163,86 @@ export function SubscriberDashboard({
   }
 
   return (
-    <div className="dash-content">
+    <div className="dash-narrow">
       {isBirthdayToday ? <BirthdayCelebration firstName={firstName} /> : null}
 
-      {/* ── Quick stats row ───────────────────────────────────────── */}
-      <div className="dash-stats-row">
-        {entryActive && !subscription && entryPackage ? (
-          <>
-            <QuickStat
-              icon={Star}
-              label="Accesso"
-              value="Pacchetto ingressi"
-              badge={{ text: "Attivo", variant: "ok" }}
-            />
-            <QuickStat
-              icon={Calendar}
-              label="Ingressi rimasti"
-              value={`${entryPackage.remainingEntries}/${entryPackage.totalEntries}`}
-            />
-          </>
-        ) : (
-          <>
-            <QuickStat
-              icon={Star}
-              label="Abbonamento"
-              value={subscription ? tierLabel(subscription.tier) : "—"}
-              badge={
-                subscription
-                  ? { text: subscriptionActive ? "Attivo" : "Scaduto", variant: subscriptionActive ? "ok" : "missing" }
-                  : undefined
-              }
-            />
-            <QuickStat
-              icon={Calendar}
-              label="Scadenza"
-              value={
-                subscription
-                  ? effectiveEndsAt(subscription).toLocaleDateString("it-IT")
-                  : "—"
-              }
-            />
-          </>
-        )}
-        <QuickStat
-          icon={ShieldCheck}
-          label="Documenti"
-          badge={{ text: documentsReady ? "Completi" : `${missingDocuments.length} mancanti`, variant: documentsReady ? "ok" : "missing" }}
-        />
-      </div>
-
-      <div className="dash-grid-2col">
-        {/* ── Istruttore ──────────────────────────────────────────── */}
-        <div className="dash-card">
-          <div className="dash-card-header">
-            <UserCheck size={14} className="dash-card-header-icon" />
-            <div>
-              <p className="dash-card-kicker">Istruttore</p>
-              <h3 className="dash-card-title">Supporto assegnato</h3>
-            </div>
-          </div>
-
-          {assignedInstructor ? (
-            <div className="user-card">
-              <UserAvatar
-                firstName={assignedInstructor.firstName}
-                profilePhotoUrl={instructorPhotoUrl}
-              />
-              <div className="user-card-info">
-                <span className="user-card-name">
-                  {`${assignedInstructor.firstName} ${assignedInstructor.lastName}`}
-                </span>
-                <span className="user-card-meta">{assignedInstructor.email}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="empty-state">Nessun istruttore assegnato.</div>
-          )}
-        </div>
-
-        {/* ── Accesso ─────────────────────────────────────────────── */}
-        {canEnterGym ? (
-          <div className="dash-card dash-card-accent">
-            <div className="dash-card-header">
-              <DoorOpen size={14} className="dash-card-header-icon" />
-              <div>
-                <p className="dash-card-kicker">Ingresso</p>
-                <h3 className="dash-card-title">Accesso abilitato</h3>
-              </div>
-            </div>
-            <p className="dash-card-note">
-              Digita il tuo codice personale sul tastierino all&apos;ingresso della
-              palestra e premi <strong>#</strong> (cancelletto) per confermare e aprire la porta.
-            </p>
-          </div>
-        ) : (
-          <div className="dash-card dash-card-blocked">
-            <div className="dash-card-header">
-              <DoorOpen size={14} className="dash-card-header-icon" />
-              <div>
-                <p className="dash-card-kicker">Ingresso palestra</p>
-                <h3 className="dash-card-title">Codice non disponibile</h3>
-              </div>
-            </div>
-            <p className="dash-card-note">
-              {!hasAccess
-                ? "Il codice di accesso viene mostrato solo con abbonamento o pacchetto ingressi attivo."
-                : blockedByPendingReview
-                ? `Documenti in verifica: ${pendingTypes.map((type) => documentTypeLabel(type)).join(", ")}.`
-                : `Accesso bloccato: mancano ${missingDocuments
-                    .map((type) => documentTypeLabel(type))
-                    .join(", ")}.`}
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* ── Codice accesso ────────────────────────────────────────── */}
-      {canEnterGym && (
-        <MaskedAccessCode code={accessCode} title="Codice ingresso iscritto" />
+      {/* ── Codice d'ingresso: la cosa che serve all'iscritto ─────── */}
+      {canEnterGym ? (
+        <MaskedAccessCode code={accessCode} />
+      ) : (
+        <Notice tone="warn">
+          <strong>Codice d&apos;ingresso non disponibile.</strong>{" "}
+          {!hasAccess
+            ? "Viene mostrato solo con abbonamento o pacchetto ingressi attivo."
+            : blockedByPendingReview
+            ? `Documenti in verifica: ${pendingTypes.map((type) => documentTypeLabel(type)).join(", ")}.`
+            : `Mancano ${missingDocuments.map((type) => documentTypeLabel(type)).join(", ")}.`}
+        </Notice>
       )}
 
-      {/* ── Piano allenamento ────────────────────────────────────── */}
+      <Section title="Il tuo accesso">
+        <dl className="ui-facts">
+          {entryActive && !subscription && entryPackage ? (
+            <>
+              <dt>Accesso</dt>
+              <dd>
+                <Status tone="ok">Pacchetto ingressi attivo</Status>
+              </dd>
+              <dt>Ingressi rimasti</dt>
+              <dd className="t-num">
+                {entryPackage.remainingEntries} di {entryPackage.totalEntries}
+              </dd>
+            </>
+          ) : (
+            <>
+              <dt>Abbonamento</dt>
+              <dd>
+                {subscription ? (
+                  <Status tone={subscriptionActive ? "ok" : "bad"} strong={!subscriptionActive}>
+                    {tierLabel(subscription.tier)} {subscriptionActive ? "attivo" : "scaduto"}
+                  </Status>
+                ) : (
+                  <span className="t-subtle">—</span>
+                )}
+              </dd>
+              <dt>Scadenza</dt>
+              <dd className="t-num">
+                {subscription ? effectiveEndsAt(subscription).toLocaleDateString("it-IT") : "—"}
+              </dd>
+            </>
+          )}
+          <dt>Documenti</dt>
+          <dd>
+            <Status tone={documentsReady ? "ok" : "bad"} strong={!documentsReady}>
+              {documentsReady
+                ? "Completi"
+                : missingDocuments.length === 1
+                ? "1 mancante"
+                : `${missingDocuments.length} mancanti`}
+            </Status>
+          </dd>
+          <dt>Istruttore</dt>
+          <dd>
+            {assignedInstructor ? (
+              <span className="ui-person">
+                <UserAvatar
+                  firstName={assignedInstructor.firstName}
+                  lastName={assignedInstructor.lastName}
+                  profilePhotoUrl={instructorPhotoUrl}
+                  size="xs"
+                />
+                <span className="ui-person-text">
+                  {assignedInstructor.firstName} {assignedInstructor.lastName}
+                </span>
+              </span>
+            ) : (
+              <span className="t-subtle">Nessun istruttore assegnato</span>
+            )}
+          </dd>
+        </dl>
+      </Section>
+
       <WeeklyPlanForm action={saveWorkoutPlanAction} plan={workoutPlan} />
-    </div>
-  );
-}
-
-/* ── Quick Stat mini card ──────────────────────────────────────────── */
-
-type QuickStatProps = {
-  icon: LucideIcon;
-  label: string;
-  value?: string;
-  badge?: { text: string; variant: string };
-};
-
-function QuickStat({ icon: Icon, label, value, badge }: QuickStatProps) {
-  return (
-    <div className="dash-quick-stat">
-      <div className="dash-quick-stat-icon-wrap">
-        <Icon size={16} />
-      </div>
-      <div className="dash-quick-stat-content">
-        <span className="dash-quick-stat-label">{label}</span>
-        {value && <span className="dash-quick-stat-value">{value}</span>}
-        {badge && (
-          <span className={`status-badge ${badge.variant}`}>{badge.text}</span>
-        )}
-      </div>
     </div>
   );
 }

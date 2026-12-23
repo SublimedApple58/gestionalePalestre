@@ -3,7 +3,9 @@ import { db, Prisma, UserRole } from "@gestionale/db";
 import { AccessLogFilter } from "@/components/dashboard/access-log-filter";
 import { AccessLogList } from "@/components/dashboard/access-log-list";
 import { FullListShell } from "@/components/dashboard/full-list-shell";
+import { PageHeader } from "@/components/ui/page";
 import { PagedList } from "@/components/ui/paged-list";
+import { EmptyState } from "@/components/ui/status";
 import { romeDayEndExclusiveUtc, romeDayStartUtc } from "@/lib/datetime";
 import { getProfilePhotoUrls } from "@/lib/profile-photo";
 import { requireRole } from "@/lib/session";
@@ -63,9 +65,14 @@ export default async function AccessiPage({
 
   return (
     <FullListShell>
-      <AccessLogFilter from={fromValid} to={toValid} />
+      <PageHeader
+        title="Ingressi"
+        aside={new Intl.NumberFormat("it-IT", { useGrouping: "always" }).format(total)}
+        back={{ href: "/dashboard", label: "Dashboard" }}
+        actions={<AccessLogFilter from={fromValid} to={toValid} />}
+      />
       {accessLogs.length === 0 ? (
-        <div className="empty-state">Nessun ingresso nel periodo selezionato.</div>
+        <EmptyState title="Nessun ingresso">Nessun ingresso nel periodo selezionato.</EmptyState>
       ) : (
         <PagedList
           page={page}

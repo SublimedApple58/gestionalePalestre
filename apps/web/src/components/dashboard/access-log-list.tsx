@@ -1,9 +1,9 @@
-import { type AccessEventType, type UserRole } from "@gestionale/db";
+import Link from "next/link";
+import { UserRole, type AccessEventType } from "@gestionale/db";
 
-import { roleLabel } from "@/lib/roles";
 import { formatRomeDateTime } from "@/lib/datetime";
+import { roleLabel } from "@/lib/roles";
 
-import { DashSeeAll } from "./dash-see-all";
 import { UserAvatar } from "../ui/user-avatar";
 
 export type AccessLogRow = {
@@ -25,49 +25,65 @@ const ACCESS_EVENT_LABEL: Record<AccessEventType, string> = {
   ENTRY_SIMULATION: "Simulazione (storico)"
 };
 
+const ACCESS_EVENT_SHORT: Record<AccessEventType, string> = {
+  KEYPAD_UNLOCK: "Tastierino",
+  DOOR_OPEN: "Porta da remoto",
+  ENTRY_SIMULATION: "Simulazione"
+};
+
+const shortTime = new Intl.DateTimeFormat("it-IT", {
+  timeZone: "Europe/Rome",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit"
+});
+
+/**
+ * Ingressi, dal più recente. `compact` per la colonna stretta della
+ * dashboard: una riga sola di dettaglio. Ogni riga porta alla scheda utente.
+ */
 export function AccessLogList({
   logs,
   profilePhotoUrls = {},
   limit,
-  href
+  compact
 }: {
   logs: AccessLogRow[];
   profilePhotoUrls?: Record<string, string>;
   limit?: number;
-  href?: string;
+  compact?: boolean;
 }) {
   const visible = typeof limit === "number" ? logs.slice(0, limit) : logs;
 
   return (
-    <>
-      <ul className="dash-event-list">
-        {visible.map((log) => (
-          <li key={log.id} className="dash-event-item">
-            <div className="dash-event-avatar">
-              <UserAvatar
-                firstName={log.user.firstName}
-                profilePhotoUrl={profilePhotoUrls[log.user.id]}
-              />
-            </div>
-            <div className="dash-event-info">
-              <div className="dash-event-name">
-                {`${log.user.firstName} ${log.user.lastName}`}
-                <span className="td-role-badge" data-role={log.user.role} style={{ marginLeft: 6 }}>
-                  {roleLabel(log.user.role)}
-                </span>
+    <ul className="ui-rows" data-flush={compact ? "true" : undefined}>
+      {visible.map((log) => (
+        <li key={log.id}>
+          <Link href={`/utenti?utente=${log.user.id}`} className="ui-row">
+            <UserAvatar
+              firstName={log.user.firstName}
+              lastName={log.user.lastName}
+              profilePhotoUrl={profilePhotoUrls[log.user.id]}
+              size="sm"
+            />
+            <div className="ui-row-main">
+              <div className="ui-row-title">
+                {log.user.firstName} {log.user.lastName}
+                {log.user.role !== UserRole.SUBSCRIBER ? (
+                  <span className="dash-row-role"> · {roleLabel(log.user.role)}</span>
+                ) : null}
               </div>
-              <p className="dash-event-meta">
-                {`${ACCESS_EVENT_LABEL[log.eventType] ?? log.eventType} — ${formatRomeDateTime(log.occurredAt)}`}
-              </p>
-              {log.note && <p className="dash-event-note">{log.note}</p>}
+              <div className="ui-row-sub" data-wrap={compact ? undefined : "true"}>
+                {compact
+                  ? `${ACCESS_EVENT_SHORT[log.eventType] ?? log.eventType} · ${shortTime.format(new Date(log.occurredAt))}`
+                  : `${ACCESS_EVENT_LABEL[log.eventType] ?? log.eventType}${log.note ? ` · ${log.note}` : ""}`}
+              </div>
             </div>
-          </li>
-        ))}
-      </ul>
-
-      {typeof limit === "number" && href && (
-        <DashSeeAll total={logs.length} shown={limit} href={href} />
-      )}
-    </>
+            {compact ? null : <span className="ui-row-aside">{formatRomeDateTime(log.occurredAt)}</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,18 +1,21 @@
 "use client";
 
-import { Copy, Eye, EyeOff } from "lucide-react";
+import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { useMemo, useState } from "react";
+
+import { IconButton } from "./icon-button";
 
 type MaskedAccessCodeProps = {
   code: string;
   title?: string;
 };
 
-export function MaskedAccessCode({ code, title = "Codice ingresso" }: MaskedAccessCodeProps) {
+/** Codice del tastierino: nascosto finché non lo si mostra, si copia con un clic. */
+export function MaskedAccessCode({ code, title = "Il tuo codice d'ingresso" }: MaskedAccessCodeProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const hiddenCode = useMemo(() => "*".repeat(code.length), [code]);
+  const hiddenCode = useMemo(() => "•".repeat(code.length), [code]);
 
   async function handleCopy() {
     try {
@@ -25,41 +28,28 @@ export function MaskedAccessCode({ code, title = "Codice ingresso" }: MaskedAcce
   }
 
   return (
-    <section className="panel access-panel">
-      <div>
-        <p className="panel-kicker">{title}</p>
-        <h3 className="panel-title">Accesso palestra</h3>
+    <section className="ui-code">
+      <h2 className="ui-section-title">{title}</h2>
+
+      <div className="ui-code-row">
+        <span className="ui-code-value" aria-label="Codice di accesso, poi premi cancelletto">
+          <code className={isVisible ? "visible" : "hidden"}>{isVisible ? code : hiddenCode}</code>
+          <span className="ui-code-hash" aria-hidden="true">
+            #
+          </span>
+        </span>
+
+        <IconButton label={isVisible ? "Nascondi codice" : "Mostra codice"} onClick={() => setIsVisible((v) => !v)}>
+          {isVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        </IconButton>
+        <IconButton label={copied ? "Codice copiato" : "Copia codice"} onClick={handleCopy}>
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        </IconButton>
       </div>
 
-      <div className="access-code-row">
-        <code className={`access-code ${isVisible ? "visible" : "hidden"}`} aria-label="Codice di accesso, poi premi cancelletto">
-          {(isVisible ? code : hiddenCode) + "#"}
-        </code>
-
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={isVisible ? "Nascondi codice" : "Mostra codice"}
-          onClick={() => setIsVisible((v) => !v)}
-        >
-          {isVisible ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Copia codice"
-          onClick={handleCopy}
-        >
-          <Copy size={18} />
-        </button>
-      </div>
-
-      <p style={{ marginTop: 10, fontSize: 12.5, color: "var(--text-muted, #9a9aa4)" }}>
-        Digita il codice e premi <strong>#</strong> (cancelletto) sul tastierino per confermare.
+      <p className="ui-code-hint" aria-live="polite">
+        {copied ? "Codice copiato." : "Sul tastierino digita il codice e premi # per aprire."}
       </p>
-
-      {copied ? <p className="copy-success">Codice copiato!</p> : null}
     </section>
   );
 }

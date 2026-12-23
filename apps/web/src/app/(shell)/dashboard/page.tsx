@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { AdminDashboard } from "@/components/dashboard/admin-dashboard";
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
 import { InstructorDashboard } from "@/components/dashboard/instructor-dashboard";
+import { OpenDoorButton } from "@/components/dashboard/open-door-button";
 import { SubscriberDashboard } from "@/components/dashboard/subscriber-dashboard";
 import { SubscriberDocumentOnboarding } from "@/components/dashboard/subscriber-document-onboarding";
+import { Page } from "@/components/ui/page";
+import { Notice } from "@/components/ui/status";
 import { getProfilePhotoUrl, getProfilePhotoUrls } from "@/lib/profile-photo";
-import { roleLabel } from "@/lib/roles";
 import { createDocumentDownloadUrl, isDocumentStorageConfigured } from "@/lib/services/document-storage-service";
 import { listMedicalCertificatesToReview } from "@/lib/services/document-service";
 import { listLowActivitySubscribers } from "@/lib/services/low-activity-service";
@@ -60,7 +62,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   // Se poi non serve (ruolo cambiato) un suo errore non deve restare senza gestore.
   adminDataPromise?.catch(() => undefined);
 
-  const [currentUser, profilePhotoUrl, certReviewCount] = await Promise.all([
+  const [currentUser, certReviewCount] = await Promise.all([
     db.user.findUnique({
       where: { id: sessionUser.id },
       include: {
@@ -87,7 +89,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         }
       }
     }),
-    getProfilePhotoUrl(sessionUser.id),
     // Contatore dei certificati (ri)caricati e non ancora controllati (solo admin).
     sessionIsAdmin ? getCertReviewCount() : 0
   ]);
@@ -97,18 +98,16 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   }
 
   return (
-    <main className="dashboard-shell page-enter">
+    <Page>
         <DashboardHero
           firstName={currentUser.firstName}
-          lastName={currentUser.lastName}
-          role={currentUser.role}
-          profilePhotoUrl={profilePhotoUrl}
-          subscription={currentUser.subscription}
-          entryPackage={currentUser.entryPackage}
+          actions={currentUser.role === UserRole.SUBSCRIBER ? undefined : <OpenDoorButton />}
         />
 
         {params.error && ERROR_MAP[params.error] ? (
-          <p className="error-banner dashboard-error">{ERROR_MAP[params.error]}</p>
+          <Notice tone="bad" className="dash-error">
+            {ERROR_MAP[params.error]}
+          </Notice>
         ) : null}
 
         {currentUser.role === UserRole.ADMIN ? (
@@ -140,7 +139,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             isBirthdayToday={isSameMonthDay(currentUser.dateOfBirth, new Date())}
           />
         ) : null}
-    </main>
+    </Page>
   );
 }
 

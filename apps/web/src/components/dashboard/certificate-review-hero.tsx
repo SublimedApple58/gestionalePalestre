@@ -1,6 +1,11 @@
-import { FileSearch, ExternalLink, Check } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 
 import { approveDocumentAction } from "@/app/actions/dashboard-actions";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Section } from "@/components/ui/page";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { UserAvatar } from "@/components/ui/user-avatar";
 
 export type CertReviewRow = {
   documentId: string;
@@ -16,26 +21,20 @@ export type CertReviewRow = {
 /** Quanti iscritti mostrare nel riquadro prima del "e altri N". */
 const HERO_LIMIT = 4;
 
-/** Scadenze salvate a mezzanotte UTC → "YYYY-MM-DD" per l'input data. */
+/** Scadenze salvate a mezzanotte UTC → "YYYY-MM-DD" per il campo data. */
 function toYmd(date: Date | null): string {
   return date ? new Date(date).toISOString().slice(0, 10) : "";
 }
 
-function initials(first: string, last: string): string {
-  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-}
-
 /**
- * Riquadro in CIMA alla dashboard admin: SALTA all'occhio quando ci sono
- * certificati medici (ri)caricati dagli iscritti e non ancora controllati.
- * Se non c'è nulla da controllare non viene renderizzato (sparisce).
+ * In CIMA alla dashboard admin quando ci sono certificati medici (ri)caricati
+ * dagli iscritti e non ancora controllati. Se non c'è nulla non compare.
  *
- * Per ogni iscritto: foto, nome, data di caricamento, scadenza, "Apri
- * certificato" (anteprima firmata) e "Segna come controllato" (riusa
- * `approveDocumentAction`: stampa reviewedAt mantenendo lo stato APPROVED).
- * Come sul mobile, nello stesso gesto si salva la data di scadenza letta sul
- * certificato (precompilata se gia' nota; vuota = resta quella attuale): e'
- * quella che alimenta "Certificati in scadenza".
+ * Per ogni iscritto: foto, nome, data di caricamento, scadenza, «Apri»
+ * (anteprima firmata) e «Controllato» (riusa `approveDocumentAction`: stampa
+ * reviewedAt mantenendo lo stato APPROVED). Nello stesso gesto si salva la
+ * data di scadenza letta sul certificato (precompilata se già nota; vuota =
+ * resta quella attuale): è quella che alimenta «Certificati in scadenza».
  */
 export function CertificateReviewHero({
   items,
@@ -52,84 +51,63 @@ export function CertificateReviewHero({
   const extra = count - visible.length;
 
   return (
-    <section className="cert-hero" aria-label="Certificati medici da controllare">
-      <div className="cert-hero-head">
-        <div className="cert-hero-count" aria-hidden="true">
-          {count > 99 ? "99+" : count}
-        </div>
-        <div className="cert-hero-headtext">
-          <p className="cert-hero-kicker">
-            <FileSearch size={13} className="cert-hero-kicker-icon" />
-            Richiede un controllo
-          </p>
-          <h2 className="cert-hero-title">
-            {count === 1
-              ? "1 certificato medico da controllare"
-              : `${count} certificati medici da controllare`}
-          </h2>
-          <p className="cert-hero-sub">
-            Un iscritto ha caricato o aggiornato il certificato. Aprilo e segnalo come controllato.
-          </p>
-        </div>
-      </div>
-
-      <ul className="cert-hero-list">
+    <Section
+      title="Certificati medici da controllare"
+      count={count}
+      countTone="bad"
+      note="Caricati o aggiornati dagli iscritti: apri il file, controlla la scadenza e conferma."
+      className="dash-review"
+    >
+      <ul className="ui-rows">
         {visible.map((c) => (
-          <li key={c.documentId} className="cert-hero-row">
-            <span className="cert-hero-avatar" aria-hidden="true">
-              {c.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.photoUrl} alt="" className="cert-hero-avatar-img" />
-              ) : (
-                <span className="cert-hero-avatar-fallback">{initials(c.firstName, c.lastName)}</span>
-              )}
-            </span>
-
-            <div className="cert-hero-person">
-              <span className="cert-hero-name">
-                {c.firstName} {c.lastName}
-              </span>
-              <span className="cert-hero-meta">
-                Caricato il {new Date(c.uploadedAt).toLocaleDateString("it-IT")}
-                {c.medicalCertificateExpiresAt
-                  ? ` · scade il ${new Date(c.medicalCertificateExpiresAt).toLocaleDateString("it-IT")}`
-                  : " · senza scadenza"}
-              </span>
+          <li key={c.documentId} className="ui-row dash-action-row">
+            <div className="ui-person ui-row-main">
+              <UserAvatar firstName={c.firstName} lastName={c.lastName} profilePhotoUrl={c.photoUrl} size="sm" />
+              <div className="ui-person-text">
+                <div className="ui-person-name">
+                  {c.firstName} {c.lastName}
+                </div>
+                <div className="ui-person-sub">
+                  Caricato il {new Date(c.uploadedAt).toLocaleDateString("it-IT")}
+                  {c.medicalCertificateExpiresAt
+                    ? ` · scade il ${new Date(c.medicalCertificateExpiresAt).toLocaleDateString("it-IT")}`
+                    : " · senza scadenza"}
+                </div>
+              </div>
             </div>
 
-            <div className="cert-hero-actions">
+            <div className="dash-row-actions">
               {c.previewUrl ? (
-                <a
+                <ButtonLink
                   href={c.previewUrl}
+                  external
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="button button-ghost cert-hero-open"
+                  variant="ghost"
+                  size="sm"
+                  icon={<ExternalLink aria-hidden="true" />}
                 >
-                  <ExternalLink size={15} />
-                  Apri certificato
-                </a>
+                  Apri
+                </ButtonLink>
               ) : (
-                <span className="button button-ghost cert-hero-open" aria-disabled="true" style={{ opacity: 0.5 }}>
-                  <ExternalLink size={15} />
-                  Apri certificato
-                </span>
+                <Button variant="ghost" size="sm" icon={<ExternalLink aria-hidden="true" />} disabled>
+                  Apri
+                </Button>
               )}
-              <form action={approveDocumentAction} className="cert-hero-verify">
+              <form action={approveDocumentAction} className="dash-review-form">
                 <input type="hidden" name="documentId" value={c.documentId} />
-                <label className="cert-hero-expiry">
-                  <span className="cert-hero-expiry-label">Scadenza</span>
-                  <input
-                    type="date"
-                    name="medicalCertificateExpiresAt"
-                    defaultValue={toYmd(c.medicalCertificateExpiresAt)}
-                    className="cert-hero-expiry-input"
-                    aria-label={`Scadenza certificato di ${c.firstName} ${c.lastName}`}
-                  />
-                </label>
-                <button type="submit" className="button button-primary cert-hero-check">
-                  <Check size={15} />
-                  Segna come controllato
-                </button>
+                <DatePicker
+                  name="medicalCertificateExpiresAt"
+                  size="sm"
+                  className="dash-review-date"
+                  placeholder="Scadenza"
+                  defaultValue={toYmd(c.medicalCertificateExpiresAt)}
+                  aria-label={`Scadenza del certificato di ${c.firstName} ${c.lastName}`}
+                  clearable
+                />
+                <SubmitButton variant="inverse" size="sm" icon={<Check aria-hidden="true" />}>
+                  Controllato
+                </SubmitButton>
               </form>
             </div>
           </li>
@@ -137,10 +115,10 @@ export function CertificateReviewHero({
       </ul>
 
       {extra > 0 && (
-        <p className="cert-hero-more">
+        <p className="ui-section-foot">
           e altri {extra} {extra === 1 ? "iscritto" : "iscritti"} in attesa di controllo
         </p>
       )}
-    </section>
+    </Section>
   );
 }

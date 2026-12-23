@@ -1,7 +1,8 @@
-import { DoorOpen, Users } from "lucide-react";
 import type { WorkoutPlan } from "@gestionale/db";
 
-import { openGymDoorAction, saveWorkoutPlanAction } from "@/app/actions/dashboard-actions";
+import { saveWorkoutPlanAction } from "@/app/actions/dashboard-actions";
+import { Section } from "@/components/ui/page";
+import { EmptyState } from "@/components/ui/status";
 
 import { MaskedAccessCode } from "../ui/masked-access-code";
 import { UserAvatar } from "../ui/user-avatar";
@@ -26,67 +27,39 @@ export function InstructorDashboard({
   subscriberPhotoUrls = {}
 }: InstructorDashboardProps) {
   return (
-    <div className="dash-content">
-      {/* ── Quick actions ─────────────────────────────────────────── */}
-      <div className="dash-grid-2col">
-        <MaskedAccessCode code={accessCode} title="Codice personale istruttore" />
+    <div className="dash-layout" data-aside="first">
+      <div className="dash-main">
+        <Section title="Iscritti assegnati" count={assignedSubscribers.length}>
+          {assignedSubscribers.length === 0 ? (
+            <EmptyState layout="inline">Ancora nessun allievo assegnato.</EmptyState>
+          ) : (
+            <ul className="ui-rows dash-people">
+              {assignedSubscribers.map((subscriber) => (
+                <li key={subscriber.id} className="ui-row">
+                  <UserAvatar
+                    firstName={subscriber.firstName}
+                    lastName={subscriber.lastName}
+                    profilePhotoUrl={subscriberPhotoUrls[subscriber.id]}
+                    size="sm"
+                  />
+                  <div className="ui-row-main">
+                    <div className="ui-row-title">
+                      {subscriber.firstName} {subscriber.lastName}
+                    </div>
+                    <div className="ui-row-sub">{subscriber.email}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
 
-        <div className="dash-card dash-card-accent">
-          <div className="dash-card-header">
-            <DoorOpen size={14} className="dash-card-header-icon" />
-            <div>
-              <p className="dash-card-kicker">Ingresso</p>
-              <h3 className="dash-card-title">Controllo porta</h3>
-            </div>
-          </div>
-          <form action={openGymDoorAction}>
-            <button type="submit" className="button button-primary" style={{ width: "100%" }}>
-              Apri porta palestra
-            </button>
-          </form>
-        </div>
+        <WeeklyPlanForm action={saveWorkoutPlanAction} plan={workoutPlan} title="Il tuo piano settimanale" />
       </div>
 
-      {/* ── Allievi ──────────────────────────────────────────────── */}
-      <div className="dash-card-full">
-        <div className="dash-card-header">
-          <Users size={14} className="dash-card-header-icon" />
-          <div>
-            <p className="dash-card-kicker">Allievi</p>
-            <h3 className="dash-card-title">
-              {`Iscritti assegnati${assignedSubscribers.length > 0 ? ` (${assignedSubscribers.length})` : ""}`}
-            </h3>
-          </div>
-        </div>
-
-        {assignedSubscribers.length === 0 ? (
-          <div className="empty-state">Ancora nessun allievo assegnato.</div>
-        ) : (
-          <div className="dash-subscriber-grid">
-            {assignedSubscribers.map((subscriber) => (
-              <div key={subscriber.id} className="user-card">
-                <UserAvatar
-                  firstName={subscriber.firstName}
-                  profilePhotoUrl={subscriberPhotoUrls[subscriber.id]}
-                />
-                <div className="user-card-info">
-                  <span className="user-card-name">
-                    {`${subscriber.firstName} ${subscriber.lastName}`}
-                  </span>
-                  <span className="user-card-meta">{subscriber.email}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* ── Piano settimanale ────────────────────────────────────── */}
-      <WeeklyPlanForm
-        action={saveWorkoutPlanAction}
-        plan={workoutPlan}
-        title="Il tuo piano settimanale"
-      />
+      <aside className="dash-aside">
+        <MaskedAccessCode code={accessCode} title="Il tuo codice" />
+      </aside>
     </div>
   );
 }

@@ -957,3 +957,57 @@
 .ui-inline-form > .ui-btn {
   flex: none;
 }
+
+/* ── Codice d'ingresso ─────────────────────────────────────────────────── */
+
+.ui-code-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.ui-code-value {
+  display: inline-flex;
+  align-items: baseline;
+  margin-right: var(--space-2);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-heavy);
+  font-stretch: var(--stretch-wide);
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-code-value code {
+  font: inherit;
+}
+
+.ui-code-hash {
+  margin-left: 2px;
+  color: var(--color-text-3);
+}
+
+.ui-code-hint {
+  margin-top: var(--space-2);
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
+
+/* ── Piano settimanale ─────────────────────────────────────────────────── */
+
+.ui-plan {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.ui-plan-actions {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 860px) {
+  .ui-plan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
