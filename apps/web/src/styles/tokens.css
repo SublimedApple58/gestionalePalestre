@@ -15,53 +15,55 @@
   --color-brand-soft: rgba(223, 37, 49, 0.13);
   --color-brand-line: rgba(223, 37, 49, 0.42);
   /* Rosso leggibile come testo su fondo scuro */
-  --color-brand-text: #ff6b73;
+  --color-brand-text: #ff7a82;
   --color-on-brand: #ffffff;
 
   /* ── Superfici ───────────────────────────────────────────────────────── */
-  --color-bg: #0a0a0b;
-  --color-bg-raised: #111113;
-  --color-bg-overlay: #161618;
+  --color-bg: #0c0c0e;
+  --color-bg-raised: #16161a;
+  --color-bg-overlay: #1b1b20;
   --color-bg-inverse: #f4f4f5;
-  --color-fill-1: rgba(255, 255, 255, 0.035);
-  --color-fill-2: rgba(255, 255, 255, 0.065);
-  --color-fill-3: rgba(255, 255, 255, 0.1);
-  --color-fill-4: rgba(255, 255, 255, 0.15);
+  --color-fill-1: rgba(255, 255, 255, 0.05);
+  --color-fill-2: rgba(255, 255, 255, 0.08);
+  --color-fill-3: rgba(255, 255, 255, 0.12);
+  --color-fill-4: rgba(255, 255, 255, 0.18);
   --color-scrim: rgba(0, 0, 0, 0.62);
 
   /* ── Righe ───────────────────────────────────────────────────────────── */
-  --color-line: rgba(255, 255, 255, 0.08);
-  --color-line-strong: rgba(255, 255, 255, 0.15);
+  --color-line: rgba(255, 255, 255, 0.12);
+  --color-line-strong: rgba(255, 255, 255, 0.24);
   --color-focus: rgba(255, 255, 255, 0.86);
 
   /* ── Testo ───────────────────────────────────────────────────────────── */
-  --color-text: #f4f4f5;
-  --color-text-2: #a9a9b1;
-  --color-text-3: #7b7b84;
+  --color-text: #fafafa;
+  --color-text-2: #d0d0d7;
+  --color-text-3: #a4a4ae;
   --color-text-inverse: #0a0a0b;
 
   /* ── Stati ───────────────────────────────────────────────────────────── */
-  --color-ok: #3ecf8e;
+  --color-ok: #4ade9a;
   --color-ok-soft: rgba(62, 207, 142, 0.13);
-  --color-warn: #f2a93b;
+  --color-warn: #fbbf4d;
   --color-warn-soft: rgba(242, 169, 59, 0.13);
-  --color-bad: #ff6b73;
+  --color-bad: #ff7a82;
   --color-bad-soft: rgba(223, 37, 49, 0.13);
-  --color-info: #8ab4ff;
+  --color-info: #9cc0ff;
   --color-info-soft: rgba(138, 180, 255, 0.13);
 
   /* ── Tipografia ──────────────────────────────────────────────────────── */
   --font-sans: var(--font-archivo), "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-md: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  /* Testo dei controlli (bottoni, select, stati): fra secondario e corpo */
+  --text-ctl: 15px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 21px;
   --text-2xl: 26px;
   --text-3xl: 34px;
-  --text-4xl: 46px;
+  --text-4xl: 44px;
 
   --leading-tight: 1.15;
   --leading-snug: 1.35;
@@ -90,14 +92,14 @@
   --space-16: 64px;
 
   /* ── Controlli: bottoni, campi, select, segmented hanno le stesse misure ─ */
-  --control-h: 36px;
-  --control-h-sm: 28px;
-  --control-h-lg: 44px;
-  --control-pad: 12px;
-  --control-pad-sm: 9px;
-  --control-pad-lg: 16px;
+  --control-h: 40px;
+  --control-h-sm: 32px;
+  --control-h-lg: 48px;
+  --control-pad: 14px;
+  --control-pad-sm: 11px;
+  --control-pad-lg: 18px;
   --control-gap: 8px;
-  --row-h: 52px;
+  --row-h: 56px;
 
   /* ── Raggi ───────────────────────────────────────────────────────────── */
   --radius-xs: 4px;
@@ -108,9 +110,9 @@
   --radius-full: 999px;
 
   /* ── Icone ───────────────────────────────────────────────────────────── */
-  --icon-sm: 14px;
-  --icon-md: 16px;
-  --icon-lg: 18px;
+  --icon-sm: 15px;
+  --icon-md: 18px;
+  --icon-lg: 20px;
 
   /* ── Ombre (solo per ciò che galleggia) ──────────────────────────────── */
   --shadow-pop: 0 0 0 1px var(--color-line), 0 10px 28px rgba(0, 0, 0, 0.55);
@@ -124,15 +126,15 @@
   --ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
 
   /* ── Impaginazione ───────────────────────────────────────────────────── */
-  --sidebar-w: 236px;
-  --page-max: 1120px;
-  --page-max-wide: 1440px;
+  --sidebar-w: 252px;
+  --page-max: 1200px;
+  --page-max-wide: 1520px;
   --page-pad-x: 40px;
   --page-pad-top: 36px;
   --page-pad-bottom: 72px;
   --mobile-header-h: 52px;
   --bottom-nav-h: 58px;
-  --drawer-w: 560px;
+  --drawer-w: 620px;
 
   /* ── Livelli ─────────────────────────────────────────────────────────── */
   --z-sticky: 20;

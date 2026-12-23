@@ -14,9 +14,7 @@
 }
 
 .users-filters {
-  /* I filtri «quiet» non hanno bordo: si allineano al testo sopra e sotto. */
-  margin-left: calc(var(--control-pad) * -1);
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .users-filters-sep {
@@ -55,16 +53,8 @@
 }
 
 @media (max-width: 860px) {
-  .users-filters {
-    margin-left: 0;
-  }
-
   .users-filters-sep {
     display: none;
-  }
-
-  .users-filters .ui-select[data-variant="quiet"] {
-    background: var(--color-fill-1);
   }
 
   /* Da telefono la tabella diventa un elenco: nome ed email, sotto l'abbonamento. */
