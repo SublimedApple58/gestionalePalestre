@@ -15,7 +15,7 @@
   height: var(--control-h);
   padding: 0 var(--control-pad-lg);
   border-radius: var(--radius-control);
-  font-size: var(--text-md);
+  font-size: var(--text-ctl);
   font-weight: var(--weight-semibold);
   line-height: 1;
   white-space: nowrap;
@@ -60,18 +60,18 @@
 }
 
 .ui-btn[data-variant="secondary"] {
-  background: var(--color-fill-2);
-  color: var(--color-text);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-
-.ui-btn[data-variant="secondary"]:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-fill-3);
+  color: var(--color-text);
   box-shadow: inset 0 0 0 1px var(--color-line-strong);
 }
 
+.ui-btn[data-variant="secondary"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--color-fill-4);
+  box-shadow: inset 0 0 0 1px var(--color-text-3);
+}
+
 .ui-btn[data-variant="ghost"] {
-  color: var(--color-text-2);
+  color: var(--color-text);
   padding-inline: var(--control-pad);
 }
 
@@ -84,6 +84,7 @@
 .ui-btn[data-variant="danger"] {
   background: var(--color-bad-soft);
   color: var(--color-bad);
+  box-shadow: inset 0 0 0 1px var(--color-brand-line);
 }
 
 .ui-btn[data-variant="danger"]:hover:not(:disabled, [aria-disabled="true"]) {
@@ -224,17 +225,17 @@
   justify-content: space-between;
   gap: var(--space-2);
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--color-text-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
 }
 
 .ui-label-aside {
   font-weight: var(--weight-regular);
-  color: var(--color-text-3);
+  color: var(--color-text-2);
 }
 
 .ui-hint {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   line-height: var(--leading-snug);
   color: var(--color-text-3);
 }
@@ -253,7 +254,7 @@
   padding: 0 var(--control-pad);
   border-radius: var(--radius-control);
   background: var(--color-fill-2);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
   color: var(--color-text);
   font-size: var(--text-md);
   cursor: text;
@@ -263,7 +264,7 @@
 }
 
 .ui-input:hover {
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  box-shadow: inset 0 0 0 1px var(--color-text-3);
 }
 
 .ui-input:focus-within {
@@ -396,7 +397,7 @@
   box-shadow: inset 0 0 0 1px var(--color-line);
   color: var(--color-text-2);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: var(--weight-medium);
   line-height: 1;
 }
@@ -419,7 +420,7 @@
   padding: 0 var(--control-pad);
   border-radius: var(--radius-control);
   background: var(--color-fill-2);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
   color: var(--color-text);
   font-size: var(--text-md);
   text-align: left;
@@ -430,7 +431,7 @@
 }
 
 .ui-select:hover {
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  box-shadow: inset 0 0 0 1px var(--color-text-3);
 }
 
 .ui-select:focus-visible,
@@ -480,20 +481,22 @@
 /* Variante «filtro»: sembra un bottone fantasma con etichetta e valore. */
 .ui-select[data-variant="quiet"] {
   width: auto;
-  background: none;
-  box-shadow: none;
-  color: var(--color-text-2);
+  background: var(--color-fill-1);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text);
+  font-size: var(--text-ctl);
 }
 
 .ui-select[data-variant="quiet"]:hover,
 .ui-select[data-variant="quiet"][data-state="open"] {
-  background: var(--color-fill-2);
-  color: var(--color-text);
-  box-shadow: none;
+  background: var(--color-fill-3);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
 }
 
+/* Filtro attivo: si vede a colpo d'occhio. */
 .ui-select[data-variant="quiet"][data-active="true"] {
-  color: var(--color-text);
+  background: var(--color-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--color-brand-line);
 }
 
 /* ── Checkbox ──────────────────────────────────────────────────────────── */
@@ -820,9 +823,10 @@
 .ui-status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
+  gap: 8px;
+  color: var(--color-text);
+  font-size: var(--text-ctl);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
   white-space: nowrap;
 }
@@ -830,8 +834,8 @@
 .ui-status::before {
   content: "";
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: var(--radius-full);
   background: var(--color-text-3);
 }
@@ -852,16 +856,21 @@
   background: var(--color-info);
 }
 
-.ui-status[data-tone="bad"][data-strong="true"] {
+/* Lo stato si legge anche dal colore del testo, non solo dal punto. */
+.ui-status[data-tone="bad"] {
   color: var(--color-bad);
 }
 
-.ui-status[data-tone="warn"][data-strong="true"] {
+.ui-status[data-tone="warn"] {
   color: var(--color-warn);
 }
 
-.ui-status[data-tone="ok"][data-strong="true"] {
+.ui-status[data-tone="ok"] {
   color: var(--color-ok);
+}
+
+.ui-status[data-strong="true"] {
+  font-weight: var(--weight-semibold);
 }
 
 .ui-status[data-wrap="true"] {
@@ -990,7 +999,7 @@
 
 .ui-code-hint {
   margin-top: var(--space-2);
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 

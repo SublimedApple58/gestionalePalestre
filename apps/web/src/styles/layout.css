@@ -27,7 +27,7 @@
   justify-content: space-between;
   gap: var(--space-4) var(--space-6);
   flex-wrap: wrap;
-  margin-bottom: var(--space-8);
+  margin-bottom: var(--space-6);
 }
 
 .ui-page-header-main {
@@ -47,7 +47,7 @@
 
 /* Dato accanto al titolo (es. quanti utenti): testo, non etichetta. */
 .ui-page-title-aside {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);
   font-stretch: var(--stretch-normal);
@@ -94,7 +94,7 @@
 }
 
 .ui-section-count {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
@@ -106,7 +106,7 @@
 .ui-section-note {
   margin-top: calc(var(--space-1) * -1);
   margin-bottom: var(--space-3);
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 
@@ -163,8 +163,12 @@
 
 /* ── Elenco a righe ────────────────────────────────────────────────────── */
 
+/* Un pannello che si stacca dal fondo; le righe sono separate da un filetto. */
 .ui-rows {
-  border-top: 1px solid var(--color-line);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-surface);
+  background: var(--color-fill-1);
+  overflow: hidden;
 }
 
 .ui-row {
@@ -172,26 +176,20 @@
   align-items: center;
   gap: var(--space-3);
   min-height: var(--row-h);
-  padding: var(--space-2) 0;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--color-line);
 }
 
-.ui-rows[data-flush="true"] {
-  border-top: 0;
-}
-
-.ui-rows[data-flush="true"] > .ui-row:last-child {
+.ui-rows > :last-child,
+.ui-rows > :last-child > .ui-row {
   border-bottom: 0;
 }
 
-/* Riga cliccabile: lo sfondo sborda oltre il testo, che resta allineato. */
+/* Riga cliccabile */
 a.ui-row,
 button.ui-row,
 .ui-row[data-interactive="true"] {
-  width: calc(100% + var(--space-3) * 2);
-  margin-inline: calc(var(--space-3) * -1);
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-control);
+  width: 100%;
   text-align: left;
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease);
@@ -200,7 +198,28 @@ button.ui-row,
 a.ui-row:hover,
 button.ui-row:hover,
 .ui-row[data-interactive="true"]:hover {
-  background: var(--color-fill-1);
+  background: var(--color-fill-2);
+}
+
+/* Elenco «a filo»: dentro una colonna stretta o un pannello che ha già la sua cornice. */
+.ui-rows[data-flush="true"] {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+
+.ui-rows[data-flush="true"] .ui-row {
+  padding-inline: 0;
+}
+
+.ui-rows[data-flush="true"] a.ui-row,
+.ui-rows[data-flush="true"] button.ui-row,
+.ui-rows[data-flush="true"] .ui-row[data-interactive="true"] {
+  width: calc(100% + var(--space-3) * 2);
+  margin-inline: calc(var(--space-3) * -1);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
 }
 
 /* Righe su più linee: la data a destra resta in alto. */
@@ -215,14 +234,14 @@ button.ui-row:hover,
 }
 
 .ui-row-title {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .ui-row-sub {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -254,14 +273,16 @@ button.ui-row:hover,
 
 a.ui-row:hover .ui-row-chevron {
   transform: translateX(2px);
-  color: var(--color-text-2);
+  color: var(--color-text);
 }
 
 /* ── Tabella ───────────────────────────────────────────────────────────── */
 
-/* La tabella sborda di un padding di cella: il testo resta a filo col titolo. */
+/* Pannello con l'intestazione su una fascia più chiara. */
 .ui-table-wrap {
-  margin-inline: calc(var(--space-3) * -1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-surface);
+  background: var(--color-fill-1);
   overflow-x: auto;
 }
 
@@ -271,21 +292,26 @@ a.ui-row:hover .ui-row-chevron {
 }
 
 .ui-table th {
-  height: var(--control-h);
-  padding: 0 var(--space-3);
+  height: var(--control-h-lg);
+  padding: 0 var(--space-4);
   border-bottom: 1px solid var(--color-line);
-  color: var(--color-text-3);
+  background: var(--color-fill-2);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   text-align: left;
   white-space: nowrap;
 }
 
 .ui-table td {
   height: var(--row-h);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--color-line);
   vertical-align: middle;
+}
+
+.ui-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .ui-table tbody tr {
@@ -298,19 +324,7 @@ a.ui-row:hover .ui-row-chevron {
 
 .ui-table tbody tr[data-interactive="true"]:hover,
 .ui-table tbody tr[data-selected="true"] {
-  background: var(--color-fill-1);
-}
-
-.ui-table tbody tr[data-interactive="true"]:hover td:first-child,
-.ui-table tbody tr[data-selected="true"] td:first-child {
-  border-top-left-radius: var(--radius-control);
-  border-bottom-left-radius: var(--radius-control);
-}
-
-.ui-table tbody tr[data-interactive="true"]:hover td:last-child,
-.ui-table tbody tr[data-selected="true"] td:last-child {
-  border-top-right-radius: var(--radius-control);
-  border-bottom-right-radius: var(--radius-control);
+  background: var(--color-fill-2);
 }
 
 .ui-table [data-align="right"] {
@@ -345,14 +359,14 @@ a.ui-row:hover .ui-row-chevron {
 }
 
 .ui-person-name {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .ui-person-sub {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -486,7 +500,7 @@ button.ui-page-btn:not(:disabled):hover {
 }
 
 .ui-facts > dt {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
   padding-right: var(--space-4);
 }
@@ -582,9 +596,9 @@ button.ui-page-btn:not(:disabled):hover {
 /* Superficie: solo per contenuti che devono davvero staccarsi dal fondo. */
 .ui-surface {
   padding: var(--space-6);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-surface);
-  background: var(--color-bg-raised);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  background: var(--color-fill-1);
 }
 
 @media (max-width: 860px) {
