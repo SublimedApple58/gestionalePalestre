@@ -1829,14 +1829,14 @@ p {
   border-radius: var(--radius-md);
 }
 
-table:not(.ui-table) {
+table:where(:not(.ui-table)) {
   width: 100%;
   border-collapse: collapse;
   min-width: 800px;
 }
 
-table:not(.ui-table) th,
-table:not(.ui-table) td {
+:where(table:not(.ui-table)) th,
+:where(table:not(.ui-table)) td {
   text-align: left;
   padding: 11px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
@@ -1844,7 +1844,7 @@ table:not(.ui-table) td {
   font-size: 14px;
 }
 
-table:not(.ui-table) th {
+:where(table:not(.ui-table)) th {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -1852,15 +1852,15 @@ table:not(.ui-table) th {
   background: rgba(255, 255, 255, 0.03);
 }
 
-table:not(.ui-table) tbody tr {
+:where(table:not(.ui-table)) tbody tr {
   transition: background 150ms ease;
 }
 
-table:not(.ui-table) tbody tr:hover {
+:where(table:not(.ui-table)) tbody tr:hover {
   background: rgba(255, 255, 255, 0.03);
 }
 
-table:not(.ui-table) tbody tr:hover td:first-child {
+:where(table:not(.ui-table)) tbody tr:hover td:first-child {
   box-shadow: inset 2px 0 0 rgba(223, 37, 49, 0.45);
 }
 
